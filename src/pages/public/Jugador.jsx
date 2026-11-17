@@ -8,7 +8,8 @@ import { supabase } from '../../lib/supabase'
 import { calcAllAdvanced, calcTeamTotals, formatMinutos, sumarMinutos, mediaPuntosRival } from '../../lib/avanzadas'
 import AniversarioBadge from '../../components/public/Aniversario'
 import CapturaBoton from '../../components/public/CapturaBoton'
-import TablaSede from '../../components/public/TablaLV'
+import TablaSede from '../../components/public/TablaSede'
+import SeccionTitulo from '../../components/public/SeccionTitulo'
 
 const COLORS = ['#4E9E47','#9DC41A','#60A5FA','#F59E0B']
 
@@ -66,6 +67,14 @@ const ADV_METRICS = [
   { key:'aportacion_equipo_pct', label:'APORT% EQUIPO', desc:'% de la producción total del equipo (PTS+REB+AST+ROB+TAP) que pone', fmt: v => v!=null?v+'%':'—', type:'pct' },
   { key:'minutos_equipo_pct',    label:'MIN% EQUIPO',   desc:'% de los minutos totales del equipo que juega', fmt: v => v!=null?v+'%':'—', type:'pct' },
 ]
+
+// Agrupación de las métricas avanzadas en la pestaña Avanzadas.
+const GRUPOS_ADV = [
+  { titulo: 'Eficiencia y tiro', keys: ['ts_pct','efg_pct','usg_pct','per','ortg','ast_to'] },
+  { titulo: 'Impacto', keys: ['bpm','ws','ows','dws','ws40','drtg','net_rating','epm','raptor','lebron','dpm'] },
+  { titulo: 'Rebote y balón', keys: ['ast_pct','reb_pct','oreb_pct','dreb_pct','tov_pct'] },
+  { titulo: 'Rol y equipo', keys: ['pf40','tendencia_val','win_pct_titular','win_pct_suplente','aportacion_equipo_pct','minutos_equipo_pct'] },
+].map(g => ({ titulo: g.titulo, metricas: g.keys.map(k => ADV_METRICS.find(m => m.key === k)).filter(Boolean) }))
 
 export default function JugadorPage() {
   const { slug } = useParams()
@@ -291,24 +300,28 @@ export default function JugadorPage() {
 
       <div ref={capturaRef}>
       {/* Header jugador */}
-      <div className="card" style={{ marginBottom:28 }}>
+      <div className="card" style={{ marginBottom:24, borderTop:'3px solid var(--verde)' }}>
         <div style={{ display:'flex', flexWrap:'wrap', gap:24, alignItems:'center', justifyContent:'space-between' }}>
-          <div style={{ display:'flex', alignItems:'center', gap:20 }}>
+          <div style={{ display:'flex', alignItems:'center', gap:20, minWidth:0 }}>
             <div style={{
-              width:72, height:72, borderRadius:'50%',
+              width:88, height:88, borderRadius:'50%', flexShrink:0,
               background:'var(--gris-700)',
+              backgroundImage: jugador.foto_url ? `url("${jugador.foto_url}")` : 'none',
+              backgroundSize:'cover', backgroundPosition:'center top', backgroundRepeat:'no-repeat',
+              border:'3px solid var(--verde)',
               display:'flex', alignItems:'center', justifyContent:'center',
-              fontFamily:'var(--font-display)', fontSize:28, fontWeight:700, color:'var(--verde)',
-              overflow:'hidden', flexShrink:0,
+              fontFamily:'var(--font-display)', fontSize:32, fontWeight:700, color:'var(--verde)',
             }}>
-              {jugador.foto_url
-                ? <img src={jugador.foto_url} alt={jugador.nombre} style={{ width:'100%', height:'100%', objectFit:'cover' }} />
-                : jugador.dorsal || '?'
-              }
+              {!jugador.foto_url && (jugador.dorsal || '?')}
             </div>
-            <div>
+            <div style={{ minWidth:0 }}>
               <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
-                <div style={{ fontFamily:'var(--font-display)', fontSize:26, fontWeight:700 }}>{jugador.nombre}</div>
+                <div style={{ fontFamily:'var(--font-display)', fontSize:28, fontWeight:700, lineHeight:1.15 }}>{jugador.nombre}</div>
+                {jugador.dorsal != null && (
+                  <span style={{ fontFamily:'var(--font-display)', fontSize:14, fontWeight:700, color:'var(--verde)', border:'1px solid var(--gris-700)', borderRadius:99, padding:'2px 10px' }}>
+                    #{jugador.dorsal}
+                  </span>
+                )}
                 {jugador.es_cupo && (
                   <span className="badge badge-super" title="Jugador de cupo" style={{ gap: 6 }}>
                     <svg width="16" height="11" viewBox="0 0 3 2" style={{ borderRadius: 2, flexShrink: 0 }}>
@@ -319,26 +332,24 @@ export default function JugadorPage() {
                   </span>
                 )}
               </div>
-              <div style={{ display:'flex', gap:8, marginTop:6, flexWrap:'wrap' }}>
+              <div style={{ display:'flex', gap:8, marginTop:8, flexWrap:'wrap', alignItems:'center' }}>
                 <span className="pos-pill">{jugador.posicion}{jugador.posicion_secundaria ? ` / ${jugador.posicion_secundaria}` : ''}</span>
-                <span style={{ fontSize:13, color:'var(--gris-500)' }}>{jugador.nacionalidad}</span>
-                <span style={{ fontSize:13, color:'var(--gris-500)' }}>· {jugador.temporadas?.nombre}</span>
+                {jugador.nacionalidad && <span style={{ fontSize:13, color:'var(--gris-400)' }}>{jugador.nacionalidad}</span>}
+                {jugador.temporadas?.nombre && <span style={{ fontSize:13, color:'var(--gris-500)' }}>· Temporada {jugador.temporadas.nombre}</span>}
               </div>
             </div>
           </div>
-          <div style={{ display:'flex', gap:24 }}>
-            <div style={{ textAlign:'center' }}>
-              <div style={{ fontFamily:'var(--font-display)', fontSize:32, fontWeight:700, color:'var(--verde)' }}>{n}</div>
-              <div style={{ fontSize:11, color:'var(--gris-500)', textTransform:'uppercase', letterSpacing:'.8px' }}>Partidos</div>
-            </div>
-            <div style={{ textAlign:'center' }}>
-              <div style={{ fontFamily:'var(--font-display)', fontSize:32, fontWeight:700, color:'var(--lima)' }}>{rnd(avg('val')) ?? '—'}</div>
-              <div style={{ fontSize:11, color:'var(--gris-500)', textTransform:'uppercase', letterSpacing:'.8px' }}>Val. media</div>
-            </div>
-            <div style={{ textAlign:'center' }}>
-              <div style={{ fontFamily:'var(--font-display)', fontSize:32, fontWeight:700 }}>{rnd(avg('pts')) ?? '—'}</div>
-              <div style={{ fontSize:11, color:'var(--gris-500)', textTransform:'uppercase', letterSpacing:'.8px' }}>Pts media</div>
-            </div>
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(3, minmax(76px, 1fr))', gap:10, flex:'0 1 330px', minWidth:0 }}>
+            {[
+              ['Partidos', n, 'var(--verde)'],
+              ['Val. media', rnd(avg('val')) ?? '—', 'var(--lima)'],
+              ['Pts media', rnd(avg('pts')) ?? '—', 'var(--blanco)'],
+            ].map(([label, valor, color]) => (
+              <div key={label} style={{ background:'var(--negro)', border:'1px solid var(--gris-700)', borderRadius:12, padding:'12px 8px', textAlign:'center' }}>
+                <div style={{ fontFamily:'var(--font-display)', fontSize:28, fontWeight:700, color, lineHeight:1 }}>{valor}</div>
+                <div style={{ fontSize:10.5, color:'var(--gris-500)', textTransform:'uppercase', letterSpacing:'.8px', marginTop:6 }}>{label}</div>
+              </div>
+            ))}
           </div>
         </div>
         {!jugador.activo && (
@@ -368,11 +379,18 @@ export default function JugadorPage() {
           </span>
         </div>
       ) : (
-        <div style={{ display:'flex', gap:8, marginBottom:24, flexWrap:'wrap' }}>
-          <button className={`btn btn-sm ${filtroComp==='todas'?'btn-primary':'btn-ghost'}`} onClick={() => setFiltroComp('todas')}>Todas</button>
-          {competiciones.map(c => (
-            <button key={c.id} className={`btn btn-sm ${filtroComp===String(c.id)?'btn-primary':'btn-ghost'}`}
-              onClick={() => setFiltroComp(String(c.id))}>
+        <div className="mb-5 flex flex-wrap gap-2">
+          {[{ id: 'todas', nombre: 'Todas' }, ...competiciones.map(c => ({ id: String(c.id), nombre: c.nombre }))].map(c => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setFiltroComp(c.id)}
+              className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+                filtroComp === c.id
+                  ? 'border-verde bg-verde text-blanco'
+                  : 'border-gris-700 bg-transparent text-gris-400 hover:border-gris-600 hover:text-blanco'
+              }`}
+            >
               {c.nombre}
             </button>
           ))}
@@ -380,9 +398,21 @@ export default function JugadorPage() {
       )}
 
       {/* Tabs */}
-      <div className="tabs" style={{ display: ocultandoControles ? 'none' : 'flex' }}>
+      <div
+        className="mb-6 w-full gap-1 rounded-xl border border-gris-700 bg-gris-800 p-1 sm:w-auto"
+        style={{ display: ocultandoControles ? 'none' : 'inline-flex', maxWidth: '100%' }}
+      >
         {[{id:'resumen',label:'Resumen'},{id:'partidos',label:'Partido a partido'},{id:'avanzadas',label:'Avanzadas'},{id:'graficas',label:'Gráficas'}].map(t => (
-          <button key={t.id} className={`tab-btn${tab===t.id?' active':''}`} onClick={() => setTab(t.id)}>{t.label}</button>
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={`flex-1 cursor-pointer whitespace-nowrap rounded-lg border-0 px-2 py-2 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-[13px] ${
+              tab === t.id ? 'bg-verde text-blanco' : 'bg-transparent text-gris-400 hover:text-blanco'
+            }`}
+          >
+            {t.label}
+          </button>
         ))}
       </div>
 
@@ -425,10 +455,16 @@ export default function JugadorPage() {
                     ))}
                   </div>
 
-                  {sedesJugador.length >= 2 && (
+                  {sedesJugador.length >= 1 && (
                     <div className="card" style={{ marginBottom:24 }}>
-                      <h3 style={{ fontFamily:'var(--font-display)', fontWeight:700, marginBottom:4 }}>Local vs visitante</h3>
-                      <p style={{ fontSize:12, color:'var(--gris-500)', marginBottom:10 }}>Medias por partido según dónde se jugó. En verde, el mejor registro de cada fila.</p>
+                      <SeccionTitulo titulo="Local vs visitante" className="mt-2">
+                        Medias por partido según dónde se jugó. La ★ marca el mejor registro de cada fila.
+                      </SeccionTitulo>
+                      {sedesJugador.length === 1 && (
+                        <p style={{ fontSize:12, color:'var(--gris-500)', margin:'0 0 12px' }}>
+                          De momento solo hay partidos como {sedesJugador[0].nombre.toLowerCase()}; la comparación aparecerá cuando haya partidos en otra sede.
+                        </p>
+                      )}
                       <TablaSede
                         cabeceras={sedesJugador.map(x => x.nombre)}
                         filas={[
@@ -446,7 +482,7 @@ export default function JugadorPage() {
                   )}
 
                   <div className="card">
-                    <h3 style={{ fontFamily:'var(--font-display)', fontWeight:700, marginBottom:16 }}>Tiros</h3>
+                    <SeccionTitulo titulo="Tiros" className="mt-2">Promedio de anotados / intentos por partido.</SeccionTitulo>
                     <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(200px,1fr))', gap:16 }}>
                       {[
                         { label:'Tiro de campo', m: avg('t2_anotados')+avg('t3_anotados'), i: avg('t2_intentos')+avg('t3_intentos') },
@@ -454,7 +490,7 @@ export default function JugadorPage() {
                         { label:'Tiros de 3', m: avg('t3_anotados'), i: avg('t3_intentos') },
                         { label:'Tiros libres', m: avg('tl_anotados'), i: avg('tl_intentos') },
                       ].map(t => (
-                        <div key={t.label} style={{ background:'var(--negro)', borderRadius:'var(--radius)', padding:16 }}>
+                        <div key={t.label} style={{ background:'var(--negro)', border:'1px solid var(--gris-700)', borderRadius:12, padding:16 }}>
                           <div style={{ fontSize:12, color:'var(--gris-500)', marginBottom:6 }}>{t.label}</div>
                           <div style={{ fontFamily:'var(--font-display)', fontWeight:700, fontSize:18 }}>{fmtPct(t.m, t.i)}</div>
                           <div style={{ height:4, background:'var(--gris-700)', borderRadius:99, marginTop:10 }}>
@@ -469,12 +505,10 @@ export default function JugadorPage() {
 
               {ausenciasFiltradas.length > 0 && (
                 <div className="card" style={{ marginTop:24 }}>
-                  <h3 style={{ fontFamily:'var(--font-display)', fontWeight:700, marginBottom:16 }}>
-                    Partidos no jugados <span style={{ color:'var(--gris-500)', fontWeight:400, fontSize:14 }}>({ausenciasFiltradas.length})</span>
-                  </h3>
+                  <SeccionTitulo titulo={`Partidos no jugados (${ausenciasFiltradas.length})`} color="#F59E0B" className="mt-2" />
                   <div style={{ display:'flex', flexWrap:'wrap', gap:10 }}>
                     {Object.entries(ausenciasPorMotivo).map(([motivo, count]) => (
-                      <div key={motivo} style={{ background:'var(--negro)', borderRadius:'var(--radius)', padding:'11px 18px' }}>
+                      <div key={motivo} style={{ background:'var(--negro)', border:'1px solid var(--gris-700)', borderRadius:12, padding:'11px 18px' }}>
                         <div style={{ fontSize:12, color:'var(--gris-500)', marginBottom:4 }}>{motivo}</div>
                         <div style={{ fontFamily:'var(--font-display)', fontWeight:700, fontSize:18, color:'var(--lima)' }}>{count}</div>
                       </div>
@@ -574,25 +608,32 @@ export default function JugadorPage() {
 
           {/* ── AVANZADAS ── */}
           {tab === 'avanzadas' && (
-            <div className="adv-grid">
-              {ADV_METRICS.map(m => {
-                const v = advanced[m.key]
-                const fmt = m.fmt(v)
-                const cls = m.type==='pm' ? (v>0?'pos':v<0?'neg':'neu') : m.type==='pct'?'pct':'neu'
-                const barPct = m.type==='pct' && v!=null ? Math.min(v, 100) : null
-                return (
-                  <div key={m.key} className="adv-card">
-                    <div className="adv-label">{m.label}</div>
-                    <div className="adv-name">{m.desc}</div>
-                    <div className={`adv-value ${cls}`}>{fmt}</div>
-                    {barPct != null && (
-                      <div className="adv-bar">
-                        <div className="adv-bar-fill" style={{ width:`${barPct}%` }} />
-                      </div>
-                    )}
+            <div>
+              {GRUPOS_ADV.map((g, gi) => (
+                <div key={g.titulo}>
+                  <SeccionTitulo titulo={g.titulo} className={gi === 0 ? 'mt-2' : ''} />
+                  <div className="adv-grid">
+                    {g.metricas.map(m => {
+                      const v = advanced[m.key]
+                      const fmt = m.fmt(v)
+                      const cls = m.type==='pm' ? (v>0?'pos':v<0?'neg':'neu') : m.type==='pct'?'pct':'neu'
+                      const barPct = m.type==='pct' && v!=null ? Math.min(v, 100) : null
+                      return (
+                        <div key={m.key} className="adv-card">
+                          <div className="adv-label">{m.label}</div>
+                          <div className="adv-name">{m.desc}</div>
+                          <div className={`adv-value ${cls}`}>{fmt}</div>
+                          {barPct != null && (
+                            <div className="adv-bar">
+                              <div className="adv-bar-fill" style={{ width:`${barPct}%` }} />
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
-                )
-              })}
+                </div>
+              ))}
             </div>
           )}
 

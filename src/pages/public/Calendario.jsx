@@ -129,6 +129,33 @@ export default function CalendarioPage() {
     [partidos, hoyISO]
   )
 
+  // Resumen de la temporada: jugados, ganados, perdidos, restantes y racha.
+  const resumen = useMemo(() => {
+    const jugados = partidos.filter(p => p.puntos_unicaja != null && p.puntos_rival != null)
+    const ganados = jugados.filter(p => p.puntos_unicaja > p.puntos_rival).length
+    return {
+      jugados: jugados.length,
+      ganados,
+      perdidos: jugados.length - ganados,
+      restantes: partidos.length - jugados.length,
+      racha: jugados.slice(-5).map(p => ({
+        id: p.id,
+        ganado: p.puntos_unicaja > p.puntos_rival,
+        titulo: `${p.rival} · ${p.puntos_unicaja}-${p.puntos_rival}`,
+      })),
+    }
+  }, [partidos])
+
+  // Días que faltan para el próximo partido (0 = hoy).
+  const diasParaProximo = useMemo(() => {
+    if (!proximoPartido) return null
+    const [y, m, d] = proximoPartido.fecha.split('-').map(Number)
+    const objetivo = new Date(y, m - 1, d)
+    const base = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
+    return Math.round((objetivo - base) / 86400000)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proximoPartido, hoyISO])
+
   const minMax = useMemo(() => {
     if (partidos.length === 0) return null
     const [minY, minM] = partidos[0].fecha.split('-').map(Number)
@@ -192,41 +219,70 @@ export default function CalendarioPage() {
         </div>
       ) : (
         <>
-          {proximoPartido && (
-            <div className="calendario-proximo-card">
-              <div className="calendario-proximo-label">Próximo partido</div>
-              <div className="calendario-proximo-main">
-                <div>
-                  {(() => {
-                    const info = competicionInfo(proximoPartido.competiciones?.nombre)
-                    const { largo: jornadaLarga } = formatJornada(proximoPartido.jornada)
-                    return (
-                      <div className="calendario-proximo-comp" style={{ color: info.color }}>
+          {/* Resumen de temporada */}
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              ['Jugados', resumen.jugados, 'text-blanco'],
+              ['Victorias', resumen.ganados, 'text-[#4ADE80]'],
+              ['Derrotas', resumen.perdidos, 'text-[#F87171]'],
+              ['Por jugar', resumen.restantes, 'text-gris-300'],
+            ].map(([label, valor, color]) => (
+              <div key={label} className="rounded-xl border border-gris-700 bg-gris-800 px-4 py-3">
+                <div className={`font-display text-2xl font-bold leading-none ${color}`}>{valor}</div>
+                <div className="mt-1.5 text-[11px] font-bold uppercase tracking-widest text-gris-500">{label}</div>
+              </div>
+            ))}
+          </div>
+
+          {proximoPartido && (() => {
+            const info = competicionInfo(proximoPartido.competiciones?.nombre)
+            const { largo: jornadaLarga } = formatJornada(proximoPartido.jornada)
+            const lugar = proximoPartido.es_local === null
+              ? 'Sede neutra'
+              : proximoPartido.es_local
+                ? (pabellonDe('UNICAJA') || RECINTO_LOCAL)
+                : (pabellonDe(proximoPartido.rival) || `Fuera de casa · ${proximoPartido.rival}`)
+            const textoDias = diasParaProximo === 0 ? 'Hoy' : diasParaProximo === 1 ? 'Mañana' : `${diasParaProximo}`
+            const equipos = proximoPartido.es_local === false
+              ? [proximoPartido.rival, 'Unicaja']
+              : ['Unicaja', proximoPartido.rival]
+            return (
+              <div
+                className="mb-4 overflow-hidden rounded-xl border border-verde"
+                style={{ background: 'linear-gradient(135deg, rgba(78,158,71,.16), rgba(78,158,71,.03) 60%)' }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6 sm:py-5">
+                  <div className="min-w-0">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-widest text-verde">Próximo partido</span>
+                      <span
+                        className="rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                        style={{ color: info.color, borderColor: info.color }}
+                      >
                         {info.abbr}{jornadaLarga ? ` · ${jornadaLarga}` : ''}
-                      </div>
-                    )
-                  })()}
-                  <div className="calendario-proximo-partido">
-                    {proximoPartido.es_local === null ? (
-                      <><strong>Unicaja</strong> vs {proximoPartido.rival}</>
-                    ) : proximoPartido.es_local ? (
-                      <><strong>Unicaja</strong> vs {proximoPartido.rival}</>
-                    ) : (
-                      <>{proximoPartido.rival} vs <strong>Unicaja</strong></>
-                    )}
+                      </span>
+                    </div>
+                    <div className="font-display text-xl font-bold leading-tight text-blanco sm:text-2xl">
+                      {equipos.map((eq, i) => (
+                        <span key={i}>
+                          {i === 1 && <span className="mx-2 text-sm font-semibold text-gris-500">vs</span>}
+                          <span className={eq === 'Unicaja' ? 'text-verde' : ''}>{eq}</span>
+                        </span>
+                      ))}
+                    </div>
+                    <div className="mt-2 text-[13px] text-gris-300">{fmtFechaLarga(proximoPartido.fecha)}</div>
+                    <div className="mt-0.5 text-xs text-gris-500">{lugar}</div>
                   </div>
-                  <div className="calendario-proximo-fecha">{fmtFechaLarga(proximoPartido.fecha)}</div>
-                  <div className="calendario-proximo-lugar">
-                    {proximoPartido.es_local === null
-                      ? 'Sede neutra'
-                      : proximoPartido.es_local
-                        ? (pabellonDe('UNICAJA') || RECINTO_LOCAL)
-                        : (pabellonDe(proximoPartido.rival) || `Fuera de casa · ${proximoPartido.rival}`)}
+                  <div className="shrink-0 rounded-xl border border-gris-700 bg-negro px-5 py-3 text-center">
+                    <div className="font-display text-3xl font-bold leading-none text-blanco">{textoDias}</div>
+                    {diasParaProximo > 1 && (
+                      <div className="mt-1.5 text-[11px] font-bold uppercase tracking-widest text-gris-500">días</div>
+                    )}
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            )
+          })()}
 
           {cursor && (
             <div className="calendario-mes">
@@ -290,7 +346,7 @@ export default function CalendarioPage() {
                   return (
                     <div
                       key={fechaISO}
-                      className={`calendario-grid-celda${esDelMes ? '' : ' fuera-de-mes'}${esHoy ? ' es-hoy' : ''}`}
+                      className={`calendario-grid-celda${esDelMes ? '' : ' fuera-de-mes'}${esHoy ? ' es-hoy' : ''}${partidosDia.length ? ' con-partido' : ''}`}
                     >
                       <div className="calendario-grid-numero">{fecha.getDate()}</div>
                       {partidosDia.slice(0, 2).map(p => {
@@ -336,6 +392,24 @@ export default function CalendarioPage() {
             </div>
           )}
 
+          {resumen.racha.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-gris-700 bg-gris-800 px-4 py-3">
+              <span className="text-[11px] font-bold uppercase tracking-widest text-gris-500">Últimos partidos</span>
+              <div className="flex gap-1.5">
+                {resumen.racha.map(r => (
+                  <span
+                    key={r.id}
+                    title={r.titulo}
+                    className="flex size-6 items-center justify-center rounded-md text-[11px] font-extrabold text-negro"
+                    style={{ background: r.ganado ? '#4ADE80' : '#F87171' }}
+                  >
+                    {r.ganado ? 'G' : 'P'}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {competicionesEnUso.length > 0 && (
             <div className="calendario-leyenda">
               {competicionesEnUso.map(c => (
@@ -359,33 +433,11 @@ export default function CalendarioPage() {
       )}
 
       <style>{`
-        .calendario-proximo-card {
-          background: rgba(78,158,71,.08);
-          border: 1px solid var(--verde);
-          border-radius: var(--radius-lg);
-          padding: 16px 20px;
-          margin-bottom: 20px;
-        }
-        .calendario-proximo-label {
-          font-size: 11px;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: .5px;
-          color: var(--verde);
-          margin-bottom: 10px;
-        }
-        .calendario-proximo-main { display: flex; align-items: center; gap: 16px; }
-        .calendario-proximo-comp { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
-        .calendario-proximo-partido { font-size: 16px; color: var(--blanco); font-weight: 500; }
-        .calendario-proximo-partido strong { color: var(--verde); }
-        .calendario-proximo-fecha { font-size: 13px; color: var(--gris-400); margin-top: 3px; text-transform: capitalize; }
-        .calendario-proximo-lugar { font-size: 12px; color: var(--gris-500); margin-top: 2px; }
-
         .calendario-mes {
           background: var(--gris-800);
           border: 1px solid var(--gris-700);
-          border-radius: var(--radius-lg);
-          padding: 16px;
+          border-radius: 12px;
+          padding: 18px;
         }
         .calendario-mes-header {
           display: flex;
@@ -482,7 +534,7 @@ export default function CalendarioPage() {
           background: var(--gris-900);
           border: 1px solid var(--gris-700);
           border-radius: var(--radius);
-          min-height: 84px;
+          min-height: 92px;
           min-width: 0;
           padding: 6px;
           display: flex;
@@ -490,14 +542,20 @@ export default function CalendarioPage() {
           gap: 4px;
         }
         .calendario-grid-celda.fuera-de-mes { opacity: .35; }
+        .calendario-grid-celda { transition: border-color .15s; }
+        .calendario-grid-celda:hover { border-color: var(--gris-600); }
+        .calendario-grid-celda.con-partido { background: var(--gris-800); }
         .calendario-grid-celda.es-hoy { border-color: var(--verde); box-shadow: inset 0 0 0 1px var(--verde); }
-        .calendario-grid-numero { font-size: 12px; color: var(--gris-500); text-align: right; }
-        .calendario-grid-celda.es-hoy .calendario-grid-numero { color: var(--verde); font-weight: 700; }
+        .calendario-grid-numero { font-size: 12px; color: var(--gris-500); text-align: right; line-height: 1; }
+        .calendario-grid-celda.es-hoy .calendario-grid-numero {
+          color: var(--negro); background: var(--verde); font-weight: 800;
+          align-self: flex-end; min-width: 18px; padding: 3px 5px; border-radius: 9px; text-align: center;
+        }
         .calendario-grid-partido {
           border-left: 3px solid var(--verde);
           background: var(--gris-800);
-          border-radius: 4px;
-          padding: 3px 5px;
+          border-radius: 5px;
+          padding: 4px 6px;
           display: flex;
           flex-direction: column;
           gap: 1px;
@@ -507,6 +565,7 @@ export default function CalendarioPage() {
         .calendario-grid-partido.con-link { cursor: pointer; }
         .calendario-grid-partido.con-link:hover { filter: brightness(1.25); }
         .calendario-grid-partido.local { background: rgba(78,158,71,.12); }
+        .calendario-grid-partido.visitante { background: rgba(232,121,249,.14); box-shadow: inset 0 0 0 1px rgba(232,121,249,.2); }
         .calendario-grid-partido.neutral { background: rgba(234,179,8,.12); }
         .calendario-grid-comp { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
         .calendario-grid-rival {
@@ -547,7 +606,7 @@ export default function CalendarioPage() {
         .calendario-leyenda-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
         .calendario-leyenda-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
         .calendario-leyenda-swatch.local { background: rgba(78,158,71,.4); border: 1px solid var(--verde); }
-        .calendario-leyenda-swatch.visitante { background: var(--gris-700); border: 1px solid var(--gris-600); }
+        .calendario-leyenda-swatch.visitante { background: rgba(232,121,249,.4); border: 1px solid #E879F9; }
         .calendario-leyenda-swatch.neutral { background: rgba(234,179,8,.4); border: 1px solid #F59E0B; }
 
         @media (max-width: 640px) {
@@ -562,7 +621,6 @@ export default function CalendarioPage() {
           .calendario-grid-resultado { font-size: 9px; }
           .calendario-grid-mas { font-size: 8.5px; }
           .calendario-mes-titulo { font-size: 15px; }
-          .calendario-proximo-lugar { display: none; }
         }
       `}</style>
     </div>

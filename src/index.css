@@ -875,23 +875,23 @@ input::placeholder { color: var(--gris-500); }
 .quintetos-pizarra-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .quintetos-cat-titulo { font-family: var(--font-display); font-weight: 700; font-size: 17px; color: var(--blanco); }
 .quintetos-cat-sub { font-size: 12px; color: var(--gris-500); margin-top: 2px; }
-.pizarra-captura { background: var(--gris-900); border-radius: var(--radius-lg); padding: 14px; }
+.pizarra-captura { background: linear-gradient(180deg, #131c2d 0%, #0d1522 100%); border: 1px solid var(--gris-700); border-radius: var(--radius-lg); padding: 16px; }
 .pizarra-titulo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 15px; color: var(--blanco); margin-bottom: 10px; }
 .pizarra-temporada { font-size: 12px; color: var(--gris-500); font-weight: 500; }
 .pizarra { position: relative; width: 100%; max-width: 640px; margin: 0 auto; aspect-ratio: 500 / 470; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--gris-700); }
 .pizarra-cancha { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pizarra-jugador { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; width: 92px; text-align: center; }
-.pizarra-ficha { position: relative; width: 58px; height: 58px; border-radius: 50%; border: 3px solid var(--verde); background: var(--gris-800); display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 15px; color: var(--verde); box-shadow: 0 4px 12px rgba(0,0,0,.45); }
+.pizarra-ficha { position: relative; width: 58px; height: 58px; border-radius: 50%; border: 3px solid var(--lima); background: var(--gris-800); display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 15px; color: var(--lima); box-shadow: 0 0 0 4px rgba(157,196,26,.18), 0 6px 14px rgba(0,0,0,.55); }
 .pizarra-foto { position: absolute; inset: 0; border-radius: 50%; background-size: cover; background-position: center top; background-repeat: no-repeat; }
 .pizarra-dorsal { position: absolute; right: -8px; bottom: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 99px; background: var(--lima); color: var(--negro); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid #102a17; }
 .pizarra-nombre { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--blanco); background: rgba(13,13,13,.72); padding: 1px 8px; border-radius: 99px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pizarra-pos { margin-top: 2px; font-size: 9.5px; text-transform: uppercase; letter-spacing: .6px; color: rgba(255,255,255,.65); }
+.pizarra-pos { text-shadow: 0 1px 3px #000, 0 0 6px #000; margin-top: 2px; font-size: 9.5px; text-transform: uppercase; letter-spacing: .6px; color: rgba(255,255,255,.65); }
 .pizarra-subtitulo { font-size: 12px; color: var(--gris-400); margin-bottom: 10px; }
 .pizarra-subtitulo b { color: var(--lima); }
 .pizarra-nombres { margin-top: 2px; color: var(--gris-500); }
 .pizarra-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
-.pizarra-stat { background: var(--gris-800); border: 1px solid var(--gris-700); border-radius: var(--radius); padding: 10px 6px; text-align: center; }
-.pizarra-stat.destacada { border-color: var(--verde); background: rgba(78,158,71,.14); }
+.pizarra-stat { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: var(--radius); padding: 10px 6px; text-align: center; }
+.pizarra-stat.destacada { border-color: var(--lima); background: rgba(157,196,26,.14); }
 .pizarra-stat-val { font-family: var(--font-display); font-weight: 700; font-size: 18px; color: var(--blanco); line-height: 1.1; }
 .pizarra-stat.destacada .pizarra-stat-val { color: var(--lima); }
 .pizarra-stat-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--gris-500); margin-top: 4px; }
@@ -924,6 +924,8 @@ input::placeholder { color: var(--gris-500); }
 .qe-tabla td:first-child, .qe-tabla th:first-child { text-align: left; font-family: var(--font-body); font-weight: 500; color: var(--gris-400); }
 .qe-tabla td.pos { color: #4ADE80; }
 .qe-tabla td.neg { color: #F87171; }
+
+/* ─── LOCAL VS VISITANTE (comparativa por sede) ──────────────────────────── */
 .sede-comp { display: flex; flex-direction: column; }
 .sede-fila { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.06); }
 .sede-fila.sede-cab { border-top: none; padding: 0 0 4px; }

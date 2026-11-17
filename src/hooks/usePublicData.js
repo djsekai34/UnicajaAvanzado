@@ -15,6 +15,7 @@ export function usePublicData() {
   const [compId, setCompId]             = useState('todas')
   const [jugadoresIds, setJugadoresIds] = useState([])
   const [mes, setMes]                   = useState('todos')
+  const [posicion, setPosicion]         = useState('todas')
   const [fechaDesde, setFechaDesde]     = useState('')
   const [fechaHasta, setFechaHasta]     = useState('')
 
@@ -209,9 +210,14 @@ export function usePublicData() {
 
 const jugadoresConStats = Object.keys(promediosPorJugador).map(Number)
 
+// Filtro por posición (principal): solo deja los jugadores de esa posición
+const jugadoresPorPosicion = posicion === 'todas'
+  ? jugadoresConStats
+  : jugadoresConStats.filter(id => promediosPorJugador[id]?.jugador?.posicion === posicion)
+
 const jugadoresSeleccionados = jugadoresIds.length > 0
-  ? jugadoresIds.filter(id => jugadoresConStats.includes(id))
-  : jugadoresConStats
+  ? jugadoresIds.filter(id => jugadoresPorPosicion.includes(id))
+  : jugadoresPorPosicion
 
   return {
     // Data
@@ -221,6 +227,7 @@ const jugadoresSeleccionados = jugadoresIds.length > 0
     temporadaId, setTemporadaId,
     compId, setCompId,
     mes, setMes,
+    posicion, setPosicion,
     fechaDesde, setFechaDesde,
     fechaHasta, setFechaHasta,
     jugadoresIds, toggleJugador,

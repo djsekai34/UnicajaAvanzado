@@ -265,6 +265,20 @@ export default function EstadisticasPage() {
     }))
   }, [rows])
 
+  // Líderes del equipo (tarjetas de arriba).
+  const lideres = useMemo(() => {
+    const defs = [
+      { k: 'pts', titulo: 'Máximo anotador', u: 'PTS' },
+      { k: 'rt', titulo: 'Reboteador', u: 'REB' },
+      { k: 'as_', titulo: 'Asistente', u: 'AST' },
+      { k: 'val', titulo: 'Más valorado', u: 'VAL' },
+    ]
+    return defs.map(d => {
+      const mejor = rows.reduce((m, r) => ((r[d.k] ?? 0) > (m?.[d.k] ?? 0) ? r : m), null)
+      return mejor && (mejor[d.k] ?? 0) > 0 ? { ...d, r: mejor, valor: mejor[d.k] } : null
+    }).filter(Boolean)
+  }, [rows])
+
   // Helper: gráfica de evolución por partido para una métrica concreta
   function renderEvolucion(metric, key, tituloExtra) {
     const label = STAT_OPTS.find(o => o.v === metric)?.l || metric.toUpperCase()
@@ -357,23 +371,56 @@ export default function EstadisticasPage() {
       ) : (
         <>
           {/* Tabs */}
-          <div className="tabs">
+          <div className="mb-5 flex w-full gap-1 rounded-xl border border-gris-700 bg-gris-800 p-1 sm:inline-flex sm:w-auto">
             {[
               { id: 'basicas', label: 'Básicas' },
               { id: 'avanzadas', label: 'Avanzadas' },
               { id: 'graficas', label: 'Gráficas' },
-              { id: 'ayuda', label: '? Ayuda métricas' },
+              { id: 'ayuda', label: '? Ayuda' },
             ].map(t => (
-              <button key={t.id} className={`tab-btn${tab===t.id?' active':''}`} onClick={() => setTab(t.id)}>
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`flex-1 cursor-pointer whitespace-nowrap rounded-lg border-0 px-2 py-2 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-[13px] ${
+                  tab === t.id ? 'bg-verde text-blanco' : 'bg-transparent text-gris-400 hover:text-blanco'
+                }`}
+              >
                 {t.label}
               </button>
             ))}
           </div>
 
+          {/* Líderes del equipo */}
+          {lideres.length > 0 && (tab === 'basicas' || tab === 'avanzadas') && (
+            <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {lideres.map(l => (
+                <Link
+                  key={l.k}
+                  to={`/${slugify(l.r.jugador.nombre)}`}
+                  className="flex items-center gap-3 rounded-xl border border-gris-700 bg-gris-800 p-3 no-underline transition-colors hover:border-verde"
+                >
+                  <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-gris-700 bg-negro font-display text-xs font-bold text-verde">
+                    {l.r.jugador.foto_url
+                      ? <img src={l.r.jugador.foto_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      : `#${l.r.jugador.dorsal}`}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-widest text-gris-500">{l.titulo}</div>
+                    <div className="truncate text-[13px] font-semibold text-blanco">{l.r.jugador.nombre}</div>
+                    <div className="font-display text-base font-bold leading-tight text-lima">
+                      {l.valor} <span className="text-[10px] font-semibold text-gris-500">{l.u}</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+
           {/* ── TABLA BÁSICAS ── */}
           {tab === 'basicas' && (
             <>
-            <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', borderLeft: '3px solid var(--verde)', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
+            <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', border: '1px solid var(--gris-700)', borderLeft: '3px solid var(--verde)', borderRadius: 12, fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
                 <span style={{ color: 'var(--blanco)', fontWeight: 700 }}>Estadísticas básicas por partido</span> — promedios de cada jugador a lo largo de la temporada, de un rango de fechas, una competición o un mes en concreto. Ordena por cualquier columna haciendo clic en su cabecera. Pulsa <span style={{ color: 'var(--verde)' }}>Ver</span> para ir al perfil completo del jugador.
               </div>
             <div className="table-wrap">
@@ -445,7 +492,7 @@ export default function EstadisticasPage() {
           {/* ── TABLA AVANZADAS ── */}
           {tab === 'avanzadas' && (
             <>
-              <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', borderLeft: '3px solid var(--lima)', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
+              <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', border: '1px solid var(--gris-700)', borderLeft: '3px solid var(--lima)', borderRadius: 12, fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
                 <span style={{ color: 'var(--blanco)', fontWeight: 700 }}>Métricas avanzadas</span> — estadísticas derivadas que van más allá del box score tradicional. Miden eficiencia de tiro, impacto ofensivo y defensivo, uso de posesiones y contribución global al equipo. Para entender qué significa cada métrica, consulta la pestaña <span style={{ color: 'var(--lima)' }}>? Ayuda métricas</span>.
               </div>
             <div className="table-wrap">
@@ -499,7 +546,7 @@ export default function EstadisticasPage() {
           {/* ── GRÁFICAS ── */}
           {tab === 'graficas' && (
             <>
-              <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', borderLeft: '3px solid #60A5FA', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
+              <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', border: '1px solid var(--gris-700)', borderLeft: '3px solid #60A5FA', borderRadius: 12, fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
                 <span style={{ color: 'var(--blanco)', fontWeight: 700 }}>Visualización de datos</span> — elige dos métricas para comparar su evolución partido a partido y sus promedios. Activa <span style={{ color: '#60A5FA' }}>Evaluar todos los apartados</span> para ver una visión global de todas las estadísticas a la vez.
               </div>
               {jugadoresSeleccionados.some(jid => promediosPorJugador[jid]?.jugador?.activo === false) && (
@@ -656,7 +703,7 @@ export default function EstadisticasPage() {
           {/* ── AYUDA MÉTRICAS ── */}
           {tab === 'ayuda' && (
             <>
-              <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', borderLeft: '3px solid var(--gris-600)', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
+              <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', border: '1px solid var(--gris-700)', borderLeft: '3px solid var(--gris-600)', borderRadius: 12, fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
                 <span style={{ color: 'var(--blanco)', fontWeight: 700 }}>Glosario de métricas</span> — descripción detallada de cada estadística avanzada: qué mide, cómo se calcula y cómo interpretarla. Las métricas de impacto (EPM, RAPTOR, LEBRON, DPM) son <span style={{ color: 'var(--gris-300)' }}>aproximaciones basadas en box score</span>, ya que las versiones reales requieren datos de tracking de cámara (o, en el caso del DPM, +/- de toda la liga) que no están disponibles públicamente en la ACB. Además, las constantes de liga (ritmo, % de tiro, % de rebote…) son aproximaciones del baloncesto europeo y las fórmulas de PER, BPM y Win Shares nacen en la NBA, así que sus escalas de referencia (All-Star, MVP…) son orientativas.
               </div>
             <div style={{ display: 'grid', gap: 16 }}>

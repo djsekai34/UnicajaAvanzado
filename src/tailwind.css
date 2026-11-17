@@ -1,0 +1,55 @@
+/* Tailwind v4 conviviendo con el CSS de siempre (migración gradual).
+   - Se carga solo el tema y las utilidades de Tailwind, SIN su reset
+     (preflight), para no romper el CSS existente.
+   - index.css va dentro de una capa "legacy" que queda POR DEBAJO de las
+     utilidades: así una clase de Tailwind (p-4, flex...) siempre gana al
+     reset global (* { margin:0; padding:0 }) y al CSS viejo. */
+@layer theme, base, legacy, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "./index.css" layer(legacy);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Los colores de la web, disponibles como utilidades:
+   bg-verde, text-lima, border-gris-700, bg-gris-800... */
+@theme inline {
+  --color-verde: var(--verde);
+  --color-verde-light: var(--verde-light);
+  --color-verde-dim: var(--verde-dim);
+  --color-lima: var(--lima);
+  --color-negro: var(--negro);
+  --color-blanco: var(--blanco);
+  --color-gris-900: var(--gris-900);
+  --color-gris-800: var(--gris-800);
+  --color-gris-700: var(--gris-700);
+  --color-gris-600: var(--gris-600);
+  --color-gris-500: var(--gris-500);
+  --color-gris-400: var(--gris-400);
+  --color-gris-300: var(--gris-300);
+  --color-gris-100: var(--gris-100);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+
+  /* Nombres que esperan los componentes estilo shadcn/ui */
+  --color-background: var(--gris-900);
+  --color-foreground: var(--gris-100);
+  --color-card: var(--gris-800);
+  --color-card-foreground: var(--gris-100);
+  --color-primary: var(--verde);
+  --color-primary-foreground: var(--blanco);
+  --color-secondary: var(--gris-700);
+  --color-secondary-foreground: var(--gris-100);
+  --color-muted: var(--gris-800);
+  --color-muted-foreground: var(--gris-400);
+  --color-accent: var(--lima);
+  --color-accent-foreground: var(--negro);
+  --color-destructive: var(--danger);
+  --color-border: var(--gris-700);
+  --color-ring: var(--lima);
+
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-sans: 'Inter', sans-serif;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}

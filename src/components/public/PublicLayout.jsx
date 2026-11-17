@@ -20,71 +20,60 @@ export default function PublicLayout() {
     load();
   }, []);
 
+  const enlaces = [
+    { to: "/", label: "Estadísticas", end: true },
+    { to: "/comparador", label: "Comparador" },
+    { to: "/equipo", label: "Equipo" },
+    { to: "/quintetos", label: "Quintetos" },
+    { to: "/calendario", label: "Calendario" },
+  ];
+
   return (
     <div className="pub-layout">
-      <nav className="pub-nav">
-        <Link to="/" className="pub-nav-logo">
+      <nav className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gris-800 bg-negro/90 px-4 py-2.5 backdrop-blur-xl sm:px-8 lg:h-16 lg:flex-nowrap lg:py-0">
+        <Link to="/" className="flex shrink-0 items-center gap-3 no-underline">
           <img
             src={logoUrl || logoPorDefecto}
             alt="Unicaja"
+            className="h-8 sm:h-9"
             onError={(e) => (e.target.style.display = "none")}
           />
-          <h1>
-            Unicaja <span>Avanzado</span>
+          <h1 className="m-0 font-display text-[15px] font-bold text-blanco sm:text-lg">
+            Unicaja <span className="text-verde">Avanzado</span>
           </h1>
         </Link>
-        <div className="pub-nav-links">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `pub-nav-link${isActive ? " active" : ""}`
-            }
-          >
-            Estadísticas
-          </NavLink>
-          <NavLink
-            to="/comparador"
-            className={({ isActive }) =>
-              `pub-nav-link${isActive ? " active" : ""}`
-            }
-          >
-            Comparador
-          </NavLink>
-          <NavLink
-            to="/equipo"
-            className={({ isActive }) =>
-              `pub-nav-link${isActive ? " active" : ""}`
-            }
-          >
-            Equipo
-          </NavLink>
-          <NavLink
-            to="/quintetos"
-            className={({ isActive }) =>
-              `pub-nav-link${isActive ? " active" : ""}`
-            }
-          >
-            Quintetos
-          </NavLink>
-          <NavLink
-            to="/calendario"
-            className={({ isActive }) =>
-              `pub-nav-link${isActive ? " active" : ""}`
-            }
-          >
-            Calendario
-          </NavLink>
+
+        <div className="order-3 flex w-full justify-between gap-0.5 sm:justify-center sm:gap-1 lg:order-none lg:w-auto">
+          {enlaces.map((l) => (
+            <NavLink
+              key={l.to}
+              to={l.to}
+              end={l.end}
+              className={({ isActive }) =>
+                `rounded-lg px-1.5 py-1.5 text-[11.5px] font-medium no-underline transition-colors min-[420px]:px-2.5 min-[420px]:text-[13px] sm:px-3.5 sm:text-sm ${
+                  isActive
+                    ? "bg-verde/15 text-verde"
+                    : "text-gris-400 hover:bg-gris-800 hover:text-blanco"
+                }`
+              }
+            >
+              {l.label}
+            </NavLink>
+          ))}
         </div>
-        <Link to="/sobre-mi" className="pub-nav-credit">
-          <span className="ball">🏀</span>
+
+        <Link
+          to="/sobre-mi"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-gris-700 px-2.5 py-1 text-[11px] text-gris-500 no-underline transition-colors hover:border-verde hover:text-verde sm:text-xs"
+        >
+          <span className="text-[10px]">🏀</span>
           <span>Creador del proyecto</span>
         </Link>
       </nav>
       <main className="pub-main">
         <Outlet />
       </main>
-      <footer className="pub-footer">
+      <footer className="flex flex-wrap items-center justify-center gap-1.5 border-t border-gris-800 px-4 py-5 text-center text-xs text-gris-500 sm:px-8">
         {/* ── PELOTA IZQUIERDA ── */}
         <div className="footer-ball-track" style={{ width: 22, height: 40, flexShrink: 0, marginTop: 8, marginRight: 8 }}>
           <div className="footer-bouncing-ball">

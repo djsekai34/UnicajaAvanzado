@@ -14,11 +14,29 @@ const MESES = [
   { v: '12', l: 'Diciembre' },
 ]
 
+// Clases compartidas de los campos (selects y fechas)
+const POSICIONES = ['Base', 'Escolta', 'Alero', 'Ala-Pívot', 'Pívot']
+const CAMPO =
+  'h-9 w-full min-w-0 cursor-pointer rounded-lg border border-gris-700 bg-negro px-3 text-[13px] text-blanco outline-none transition-colors hover:border-gris-600 focus:border-verde [color-scheme:dark]'
+
+// Fechas: menos padding y letra algo menor para que «dd/mm/aaaa» no se tape con el icono del calendario
+const FECHA = CAMPO.replace('px-3 text-[13px]', 'pl-2.5 pr-1.5 text-[12px]')
+
+function Campo({ label, children }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-[10px] font-bold uppercase tracking-widest text-gris-500">{label}</span>
+      {children}
+    </label>
+  )
+}
+
 export default function FiltrosBar({
   temporadas, competiciones, jugadores,
   temporadaId, setTemporadaId,
   compId, setCompId,
   mes, setMes,
+  posicion, setPosicion,
   fechaDesde, setFechaDesde,
   fechaHasta, setFechaHasta,
   jugadoresIds, toggleJugador,
@@ -28,60 +46,78 @@ export default function FiltrosBar({
   const esComparador = location.pathname.startsWith('/comparador')
   const esEquipo = location.pathname.startsWith('/equipo') || location.pathname.startsWith('/quintetos')
 
-  const badgeComp = (nombre) => {
-    const map = { ACB: 'acb', BCL: 'bcl', 'Copa del Rey': 'copa', Supercopa: 'super', Intercontinental: 'inter' }
-    return map[nombre] || 'acb'
-  }
+  const mostrarPosicion = !esEquipo && setPosicion
+  const hayFiltros = fechaDesde || fechaHasta || mes !== 'todos' || compId !== 'todas' || (mostrarPosicion && posicion !== 'todas')
 
   return (
     <div>
-      <div className="filters-bar">
-        <div className="filter-group">
-          <label>Temporada</label>
-          <select value={temporadaId} onChange={e => setTemporadaId(e.target.value)}>
-            {temporadas.map(t => (
-              <option key={t.id} value={t.id}>{t.nombre}{t.activa ? ' ★' : ''}</option>
-            ))}
-          </select>
+      <div className="mb-4 grid grid-cols-2 items-end gap-3 rounded-xl border border-gris-700 bg-gris-800 p-4 sm:grid-cols-3 lg:flex lg:flex-wrap">
+        <div className="lg:w-28">
+          <Campo label="Temporada">
+            <select className={CAMPO} value={temporadaId} onChange={e => setTemporadaId(e.target.value)}>
+              {temporadas.map(t => (
+                <option key={t.id} value={t.id}>{t.nombre}{t.activa ? ' ★' : ''}</option>
+              ))}
+            </select>
+          </Campo>
         </div>
 
-        <div className="filter-group">
-          <label>Competición</label>
-          <select value={compId} onChange={e => setCompId(e.target.value)}>
-            <option value="todas">Todas</option>
-            {competiciones.map(c => (
-              <option key={c.id} value={String(c.id)}>{c.nombre}</option>
-            ))}
-          </select>
+        <div className="lg:w-28">
+          <Campo label="Competición">
+            <select className={CAMPO} value={compId} onChange={e => setCompId(e.target.value)}>
+              <option value="todas">Todas</option>
+              {competiciones.map(c => (
+                <option key={c.id} value={String(c.id)}>{c.nombre}</option>
+              ))}
+            </select>
+          </Campo>
         </div>
 
-        <div className="filter-group">
-          <label>Mes</label>
-          <select value={mes} onChange={e => setMes(e.target.value)}>
-            {MESES.map(m => <option key={m.v} value={m.v}>{m.l}</option>)}
-          </select>
+        <div className="lg:w-[150px]">
+          <Campo label="Mes">
+            <select className={CAMPO} value={mes} onChange={e => setMes(e.target.value)}>
+              {MESES.map(m => <option key={m.v} value={m.v}>{m.l}</option>)}
+            </select>
+          </Campo>
         </div>
 
-        <div className="filter-group">
-          <label>Desde</label>
-          <input type="date" value={fechaDesde} onChange={e => setFechaDesde(e.target.value)} />
+        {mostrarPosicion && (
+          <div className="lg:w-[100px]">
+            <Campo label="Posición">
+              <select className={CAMPO} value={posicion} onChange={e => setPosicion(e.target.value)}>
+                <option value="todas">Todas</option>
+                {POSICIONES.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </Campo>
+          </div>
+        )}
+
+        <div className="lg:w-[132px]">
+          <Campo label="Desde">
+            <input type="date" className={FECHA} value={fechaDesde} onChange={e => setFechaDesde(e.target.value)} />
+          </Campo>
         </div>
 
-        <div className="filter-group">
-          <label>Hasta</label>
-          <input type="date" value={fechaHasta} onChange={e => setFechaHasta(e.target.value)} />
+        <div className="lg:w-[132px]">
+          <Campo label="Hasta">
+            <input type="date" className={FECHA} value={fechaHasta} onChange={e => setFechaHasta(e.target.value)} />
+          </Campo>
         </div>
 
-        {(fechaDesde || fechaHasta || mes !== 'todos' || compId !== 'todas') && (
-          <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-end' }} onClick={() => {
-            setFechaDesde(''); setFechaHasta(''); setMes('todos'); setCompId('todas')
-          }}>
+        {hayFiltros && (
+          <button
+            type="button"
+            className="h-9 cursor-pointer rounded-lg border border-gris-700 bg-transparent px-3 text-xs font-semibold text-gris-300 transition-colors hover:border-verde hover:text-blanco"
+            onClick={() => {
+              setFechaDesde(''); setFechaHasta(''); setMes('todos'); setCompId('todas'); setPosicion && setPosicion('todas')
+            }}
+          >
             ✕ Limpiar
           </button>
         )}
 
         {extra && (
-          <div className="filters-bar-extra">
+          <div className="col-span-2 sm:col-span-3 lg:ml-auto">
             {extra}
           </div>
         )}
@@ -89,21 +125,32 @@ export default function FiltrosBar({
 
       {/* Selector de jugadores — no aplica en /comparador */}
       {!esComparador && !esEquipo && (
-        <div className="jugadores-selector">
-          {jugadores.map(j => (
-            <button
-              key={j.id}
-              className={`jugador-chip${jugadoresIds.includes(j.id) ? ' selected' : ''}`}
-              onClick={() => toggleJugador(j.id)}
-            >
-              <span className="dorsal">#{j.dorsal}</span>
-              {j.nombre}
-              {j.posicion && <span style={{ fontSize: 10, color: 'var(--gris-500)' }}>{j.posicion[0]}</span>}
-            </button>
-          ))}
+        <div className="mb-5 flex flex-wrap gap-2">
+          {jugadores.filter(j => !mostrarPosicion || posicion === 'todas' || j.posicion === posicion).map(j => {
+            const sel = jugadoresIds.includes(j.id)
+            return (
+              <button
+                key={j.id}
+                type="button"
+                onClick={() => toggleJugador(j.id)}
+                className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                  sel
+                    ? 'border-verde bg-verde/15 text-blanco'
+                    : 'border-gris-700 bg-transparent text-gris-400 hover:border-gris-600 hover:text-blanco'
+                }`}
+              >
+                <span className="font-display text-xs font-bold text-verde">#{j.dorsal}</span>
+                {j.nombre}
+                {j.posicion && <span className="text-[10px] text-gris-500">{j.posicion[0]}</span>}
+              </button>
+            )
+          })}
           {jugadoresIds.length > 0 && (
-            <button className="btn btn-ghost btn-sm" style={{ borderRadius: 99 }}
-              onClick={() => jugadoresIds.forEach(id => toggleJugador(id))}>
+            <button
+              type="button"
+              className="cursor-pointer rounded-full border border-gris-700 bg-transparent px-3 py-1.5 text-xs font-semibold text-gris-300 transition-colors hover:border-verde hover:text-blanco"
+              onClick={() => jugadoresIds.forEach(id => toggleJugador(id))}
+            >
               Ver todos
             </button>
           )}

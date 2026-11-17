@@ -4,6 +4,7 @@ import {
   Radar,
   PolarGrid,
   PolarAngleAxis,
+  PolarRadiusAxis,
   Tooltip,
   ResponsiveContainer,
   Legend,
@@ -188,7 +189,19 @@ const METRICAS_CON_SIGNO = new Set([
 // Métricas donde el mejor valor es el más bajo, no el más alto (p.ej. DRTG:
 // menos puntos encajados por 100 posesiones = mejor defensa). La estrellita
 // de "mejor valor" se calcula contra el mínimo en vez del máximo para estas.
-const METRICAS_MENOR_ES_MEJOR = new Set(["drtg", "tov_pct"]);
+const METRICAS_MENOR_ES_MEJOR = new Set(["drtg", "tov_pct", "pf40"]);
+
+// Agrupación de las métricas para la vista Lista y Cuadrícula (la tabla de
+// la imagen descargable sigue usando el orden original de METRICAS_COMP).
+const GRUPOS = [
+  { titulo: "Básicas", keys: ["pts", "rt", "as_", "rec", "tap", "val", "plus_minus", "min"] },
+  { titulo: "Tiro y eficiencia", keys: ["ts_pct", "efg_pct", "usg_pct", "per", "ortg", "ast_to"] },
+  { titulo: "Impacto", keys: ["bpm", "ws", "ows", "dws", "drtg", "net_rating", "epm", "raptor", "lebron", "dpm"] },
+  { titulo: "Rol y equipo", keys: ["ast_pct", "reb_pct", "tov_pct", "pf40", "win_pct_titular", "win_pct_suplente", "aportacion_equipo_pct", "minutos_equipo_pct"] },
+].map((g) => ({
+  titulo: g.titulo,
+  metricas: g.keys.map((k) => METRICAS_COMP.find((m) => m.key === k)).filter(Boolean),
+}));
 
 const RADAR_KEYS = ["pts", "rt", "as_", "rec", "tap", "val"];
 const RADAR_LABELS = ["PTS", "REB", "AST", "REC", "TAP", "VAL"];
@@ -207,7 +220,7 @@ const CustomTooltip = ({ active, payload }) => {
     >
       {payload.map((p, i) => (
         <div key={i} style={{ color: p.color, fontWeight: 700 }}>
-          {p.name}: {p.value}
+          {p.name}: {p.payload?.[`${p.name}__real`] ?? p.value}
         </div>
       ))}
     </div>
@@ -271,13 +284,18 @@ export default function ComparadorPage() {
       </div>
     );
 
-  // Radar data
+  // Radar: cada eje se escala al mejor de los comparados (=100) para que las
+  // formas sean comparables aunque PTS y VAL tengan magnitudes distintas. El
+  // valor real se guarda aparte para enseñarlo en el tooltip.
   const radarData = RADAR_LABELS.map((label, i) => {
     const key = RADAR_KEYS[i];
     const punto = { metric: label };
-    jugadoresComp.forEach((d) => {
+    const reales = jugadoresComp.map((d) => d.stats[key] || 0);
+    const max = Math.max(...reales, 0.0001);
+    jugadoresComp.forEach((d, j) => {
       const nombre = d.jugador?.nombre?.split(" ")[0] || "?";
-      punto[nombre] = rnd(d.stats[key]) || 0;
+      punto[nombre] = rnd((reales[j] / max) * 100) || 0;
+      punto[`${nombre}__real`] = rnd(reales[j]) ?? 0;
     });
     return punto;
   });
@@ -316,6 +334,48 @@ export default function ComparadorPage() {
     return maxVal > 0 ? Math.max((num / maxVal) * 100, 4) : 50;
   };
 
+  // Datos de una métrica para cada jugador comparado (valor, % de barra y si
+  // es el mejor). Lo usan las vistas Lista y Cuadrícula.
+  const filaMetrica = (m) => {
+    const vals = jugadoresComp.map((d) => getVal(d, m));
+    const numVals = vals.map((v) => (typeof v === "number" ? v : null));
+    const validos = numVals.filter((v) => v != null);
+    const maxVal = validos.length ? Math.max(...validos) : 0;
+    const minVal = validos.length ? Math.min(...validos) : 0;
+    const range = maxVal - minVal || 1;
+    const objetivo = METRICAS_MENOR_ES_MEJOR.has(m.key) ? minVal : maxVal;
+    return jugadoresComp.map((d, i) => {
+      const num = numVals[i];
+      return {
+        d,
+        i,
+        v: vals[i],
+        num,
+        pct: calcPct(num, numVals, maxVal, minVal, range, METRICAS_CON_SIGNO.has(m.key)),
+        isBest: num != null && num === objetivo && jugadoresComp.length > 1,
+      };
+    });
+  };
+
+  // En cuántas métricas es el mejor cada jugador (se ignoran las métricas
+  // donde todos empatan o solo hay dato de uno).
+  const ganadas = jugadoresComp.map(() => 0);
+  let totalMetricas = 0;
+  if (jugadoresComp.length > 1) {
+    METRICAS_COMP.forEach((m) => {
+      const nums = jugadoresComp.map((d) => {
+        const v = getVal(d, m);
+        return typeof v === "number" ? v : null;
+      });
+      const validos = nums.filter((v) => v != null);
+      if (validos.length < 2) return;
+      const objetivo = METRICAS_MENOR_ES_MEJOR.has(m.key) ? Math.min(...validos) : Math.max(...validos);
+      if (validos.every((v) => v === objetivo)) return;
+      totalMetricas++;
+      nums.forEach((v, i) => { if (v === objetivo) ganadas[i]++; });
+    });
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -332,142 +392,112 @@ export default function ComparadorPage() {
       />
 
       {/* Selector de jugadores para comparar */}
-      <div className="card" style={{ marginBottom: 28 }}>
-        <div
-          style={{ marginBottom: 12, fontSize: 13, color: "var(--gris-400)" }}
-        >
-          Seleccionados: {seleccionados.length}/4
+      <div className="mb-6 rounded-xl border border-gris-700 bg-gris-800 p-4 sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="font-display text-sm font-bold text-blanco">Jugadores</span>
+            <span className="rounded-full border border-gris-700 bg-negro px-2.5 py-0.5 text-[11px] font-bold text-gris-400">
+              {seleccionados.length}/4
+            </span>
+          </div>
+          {seleccionados.length > 0 && (
+            <button
+              type="button"
+              className="cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-xs font-semibold text-gris-400 hover:text-blanco"
+              onClick={() => setSeleccionados([])}
+            >
+              ✕ Limpiar
+            </button>
+          )}
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <div className="flex flex-wrap gap-2">
           {jugadores
             .filter((j) => promediosPorJugador[j.id])
-            .map((j, i) => (
-              <button
-                key={j.id}
-                onClick={() => toggleSel(j.id)}
-                className={`jugador-chip${seleccionados.includes(j.id) ? " selected" : ""}`}
-                style={{
-                  borderColor: seleccionados.includes(j.id)
-                    ? COLORS[seleccionados.indexOf(j.id)]
-                    : undefined,
-                }}
-              >
-                {j.foto_url ? (
-                  <img
-                    src={j.foto_url}
-                    alt={j.nombre}
-                    style={{
-                      width: 22,
-                      height: 22,
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                      flexShrink: 0,
-                    }}
-                  />
-                ) : (
-                  <span
-                    className="dorsal"
-                    style={{
-                      color: seleccionados.includes(j.id)
-                        ? COLORS[seleccionados.indexOf(j.id)]
-                        : "var(--verde)",
-                    }}
-                  >
-                    #{j.dorsal}
-                  </span>
-                )}
-                {j.nombre}
-              </button>
-            ))}
+            .filter((j) => !data.posicion || data.posicion === "todas" || j.posicion === data.posicion || seleccionados.includes(j.id))
+            .map((j) => {
+              const idx = seleccionados.indexOf(j.id);
+              const sel = idx !== -1;
+              const lleno = !sel && seleccionados.length >= 4;
+              return (
+                <button
+                  key={j.id}
+                  type="button"
+                  onClick={() => toggleSel(j.id)}
+                  className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                    lleno ? "cursor-not-allowed opacity-40" : "cursor-pointer"
+                  } ${sel ? "text-blanco" : "border-gris-700 bg-transparent text-gris-300 hover:border-verde hover:text-blanco"}`}
+                  style={sel ? { borderColor: COLORS[idx], background: COLORS[idx] + "26" } : undefined}
+                >
+                  {sel && (
+                    <span
+                      className="flex size-[18px] items-center justify-center rounded-full text-[10px] font-extrabold text-negro"
+                      style={{ background: COLORS[idx] }}
+                    >
+                      {idx + 1}
+                    </span>
+                  )}
+                  {j.foto_url ? (
+                    <img
+                      src={j.foto_url}
+                      alt={j.nombre}
+                      style={{ width: 22, height: 22, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }}
+                    />
+                  ) : (
+                    <span className="font-display text-xs font-bold" style={{ color: sel ? COLORS[idx] : "var(--verde)" }}>
+                      #{j.dorsal}
+                    </span>
+                  )}
+                  {j.nombre}
+                </button>
+              );
+            })}
         </div>
-        {seleccionados.length > 0 && (
-          <button
-            className="btn btn-ghost btn-sm"
-            style={{ marginTop: 12 }}
-            onClick={() => setSeleccionados([])}
-          >
-            ✕ Limpiar selección
-          </button>
-        )}
       </div>
 
       {jugadoresComp.length < 2 ? (
-        <div className="empty-state card">
-          <p>Selecciona al menos 2 jugadores para comparar.</p>
+        <div className="rounded-xl border border-dashed border-gris-700 px-5 py-14 text-center">
+          <div className="font-display text-base font-bold text-blanco">Elige a quién comparar</div>
+          <p className="mt-1 text-[13px] text-gris-500">Selecciona entre 2 y 4 jugadores para ver sus números cara a cara.</p>
         </div>
       ) : (
         <>
-          {/* Header con nombres */}
+          {/* Cabecera: una tarjeta por jugador con su color, foto y en cuántas métricas gana */}
           <div
-            className="compare-header-grid"
-            style={{
-              "--cols": jugadoresComp.length,
-              gap: 12,
-              marginBottom: 16,
-            }}
+            className="mb-5 grid grid-cols-2 gap-3 sm:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
+            style={{ "--cols": jugadoresComp.length }}
           >
-            <div className="compare-header-placeholder" />
             {jugadoresComp.map((d, i) => (
               <div
                 key={d.jugador.id}
-                style={{
-                  background: "var(--gris-800)",
-                  border: `2px solid ${COLORS[i]}`,
-                  borderRadius: "var(--radius-lg)",
-                  padding: "16px",
-                  textAlign: "center",
-                }}
+                className="overflow-hidden rounded-xl border border-gris-700 bg-gris-800 text-center"
               >
-                <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: "50%",
-                    background: COLORS[i] + "22",
-                    border: `2px solid ${COLORS[i]}`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontFamily: "var(--font-display)",
-                    fontSize: 20,
-                    fontWeight: 700,
-                    color: COLORS[i],
-                    margin: "0 auto 10px",
-                    overflow: "hidden",
-                    flexShrink: 0,
-                  }}
-                >
-                  {d.jugador.foto_url ? (
-                    <img
-                      src={d.jugador.foto_url}
-                      alt={d.jugador.nombre}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                      }}
-                    />
-                  ) : (
-                    d.jugador.dorsal
+                <div style={{ height: 4, background: COLORS[i] }} />
+                <div className="px-3 pb-4 pt-4">
+                  <div
+                    className="mx-auto mb-2.5 flex size-14 items-center justify-center overflow-hidden rounded-full font-display text-xl font-bold"
+                    style={{ border: `2px solid ${COLORS[i]}`, background: COLORS[i] + "22", color: COLORS[i] }}
+                  >
+                    {d.jugador.foto_url ? (
+                      <img
+                        src={d.jugador.foto_url}
+                        alt={d.jugador.nombre}
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                      />
+                    ) : (
+                      d.jugador.dorsal
+                    )}
+                  </div>
+                  <div className="text-sm font-bold text-blanco">{d.jugador.nombre}</div>
+                  <div className="mt-0.5 text-[11px] text-gris-500">
+                    {d.jugador.posicion}
+                    {d.jugador.posicion_secundaria ? ` / ${d.jugador.posicion_secundaria}` : ""} · {d.partidos} partidos
+                  </div>
+                  {totalMetricas > 0 && (
+                    <div className="mt-3 inline-flex items-baseline gap-1 rounded-full border border-gris-700 bg-negro px-3 py-1">
+                      <span className="font-display text-base font-bold" style={{ color: COLORS[i] }}>★ {ganadas[i]}</span>
+                      <span className="text-[11px] text-gris-500">de {totalMetricas} métricas</span>
+                    </div>
                   )}
-                </div>
-                <div
-                  style={{
-                    fontWeight: 700,
-                    color: "var(--blanco)",
-                    fontSize: 14,
-                  }}
-                >
-                  {d.jugador.nombre}
-                </div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    color: "var(--gris-500)",
-                    marginTop: 2,
-                  }}
-                >
-                  {d.jugador.posicion}{d.jugador.posicion_secundaria ? ` / ${d.jugador.posicion_secundaria}` : ''} · {d.partidos} partidos
                 </div>
               </div>
             ))}
@@ -487,31 +517,23 @@ export default function ComparadorPage() {
               justifyContent: "space-between",
             }}
           >
-            <div
-              className="compare-vista-selector"
-              style={{ display: "flex", gap: 8 }}
-            >
-              <button
-                type="button"
-                className={`btn btn-sm ${vista === "lista" ? "btn-primary" : "btn-ghost"}`}
-                onClick={() => setVista("lista")}
-              >
-                ☰ Lista
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${vista === "cuadricula" ? "btn-primary" : "btn-ghost"}`}
-                onClick={() => setVista("cuadricula")}
-              >
-                ▦ Cuadrícula
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${vista === "tabla" ? "btn-primary" : "btn-ghost"}`}
-                onClick={() => setVista("tabla")}
-              >
-                ▤ Tabla
-              </button>
+            <div className="compare-vista-selector inline-flex gap-1 rounded-lg border border-gris-700 bg-gris-800 p-1">
+              {[
+                ["lista", "☰ Lista"],
+                ["cuadricula", "▦ Cuadrícula"],
+                ["tabla", "▤ Tabla"],
+              ].map(([id, txt]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setVista(id)}
+                  className={`cursor-pointer rounded-md border-0 px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                    vista === id ? "bg-verde text-blanco" : "bg-transparent text-gris-400 hover:text-blanco"
+                  }`}
+                >
+                  {txt}
+                </button>
+              ))}
             </div>
             {/* La captura siempre se saca en formato tabla (el mismo que la
                 vista "Tabla"), independientemente de qué vista estés usando
@@ -541,92 +563,52 @@ export default function ComparadorPage() {
             />
           </div>
 
-          {/* Tabla comparativa */}
-          <div
-            className={`compare-vista-lista${vista !== "lista" ? " cv-oculto" : ""}`}
-          >
-            <div style={{ marginBottom: 28 }}>
-              {METRICAS_COMP.map((m) => {
-                const vals = jugadoresComp.map((d) => getVal(d, m));
-                const numVals = vals.map((v) =>
-                  typeof v === "number" ? v : null,
-                );
-                const maxVal = Math.max(...numVals.filter((v) => v != null));
-                const minVal = Math.min(...numVals.filter((v) => v != null));
-                const range = maxVal - minVal || 1;
-
-                return (
-                  <div key={m.key} className="compare-row">
-                    <div className="compare-label">
-                      <div style={{ fontWeight: 700, color: "var(--blanco)" }}>
-                        {m.label}
+          {/* Vista lista: una fila por métrica, agrupadas por tipo */}
+          <div className={`compare-vista-lista${vista !== "lista" ? " cv-oculto" : ""}`}>
+            <div className="mb-7">
+              {GRUPOS.map((g) => (
+                <div key={g.titulo}>
+                  <div className="mb-2 mt-6 text-[11px] font-bold uppercase tracking-widest text-gris-500">{g.titulo}</div>
+                  {g.metricas.map((m) => (
+                    <div
+                      key={m.key}
+                      className="mb-2 flex flex-col gap-2.5 rounded-xl border border-gris-700 bg-negro px-5 py-3.5 sm:flex-row sm:items-center sm:gap-5"
+                    >
+                      <div className="shrink-0 sm:w-44">
+                        <div className="text-[13px] font-bold text-blanco">{m.label}</div>
+                        <div className="mt-0.5 text-[10px] leading-snug text-gris-500">{m.desc}</div>
                       </div>
-                      <div
-                        style={{
-                          fontSize: 10,
-                          color: "var(--gris-500)",
-                          marginTop: 2,
-                        }}
-                      >
-                        {m.desc}
-                      </div>
-                    </div>
-                    <div className="compare-bars">
-                      {jugadoresComp.map((d, i) => {
-                        const v = getVal(d, m);
-                        const num = typeof v === "number" ? v : null;
-                        const pct = calcPct(
-                          num,
-                          numVals,
-                          maxVal,
-                          minVal,
-                          range,
-                          METRICAS_CON_SIGNO.has(m.key),
-                        );
-                        const objetivo = METRICAS_MENOR_ES_MEJOR.has(m.key)
-                          ? minVal
-                          : maxVal;
-                        const isBest =
-                          num === objetivo && jugadoresComp.length > 1;
-                        return (
-                          <div key={d.jugador.id} className="compare-bar-row">
-                            <div
-                              className="compare-name"
-                              style={{
-                                color: COLORS[i],
-                                fontSize: 12,
-                                fontWeight: 600,
-                              }}
-                            >
+                      <div className="flex flex-1 flex-col gap-1.5">
+                        {filaMetrica(m).map(({ d, i, v, num, pct, isBest }) => (
+                          <div key={d.jugador.id} className="flex items-center gap-2.5">
+                            <div className="w-20 shrink-0 truncate text-xs font-semibold" style={{ color: COLORS[i] }}>
                               {d.jugador.nombre.split(" ")[0]}
                             </div>
-                            <div className="compare-bar-wrap">
+                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-gris-700">
                               <div
-                                className="compare-bar-fill"
+                                className="h-full rounded-full"
                                 style={{
                                   width: `${pct}%`,
-                                  background:
-                                    num != null ? COLORS[i] : "var(--gris-700)",
-                                  opacity: num != null ? 1 : 0.5,
+                                  background: num != null ? COLORS[i] : "var(--gris-700)",
+                                  opacity: num == null ? 0.5 : isBest ? 1 : 0.6,
+                                  transition: "width .5s ease",
                                 }}
                               />
                             </div>
                             <div
-                              className="compare-val"
-                              style={{
-                                color: isBest ? COLORS[i] : "var(--gris-300)",
-                              }}
+                              className="w-16 shrink-0 text-right font-display text-sm font-bold"
+                              style={{ color: isBest ? COLORS[i] : "var(--gris-300)" }}
                             >
                               {fmtVal(m, v)}
                               {isBest ? " ★" : ""}
                             </div>
                           </div>
-                        );
-                      })}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  ))}
+                </div>
+              ))}
             </div>
           </div>
 
@@ -688,75 +670,49 @@ export default function ComparadorPage() {
                 )}
               </div>
             )}
-            <div className="compare-grid-cards" style={{ marginBottom: 28 }}>
-              {METRICAS_COMP.map((m) => {
-                const vals = jugadoresComp.map((d) => getVal(d, m));
-                const numVals = vals.map((v) =>
-                  typeof v === "number" ? v : null,
-                );
-                const maxVal = Math.max(...numVals.filter((v) => v != null));
-                const minVal = Math.min(...numVals.filter((v) => v != null));
-                const range = maxVal - minVal || 1;
-
-                return (
-                  <div key={m.key} className="compare-mini-card">
-                    <div className="compare-mini-header">
-                      <span className="compare-mini-label">{m.label}</span>
-                      <span className="compare-mini-desc">{m.desc}</span>
-                    </div>
-                    <div className="compare-mini-vals">
-                      {jugadoresComp.map((d, i) => {
-                        const v = getVal(d, m);
-                        const num = typeof v === "number" ? v : null;
-                        const pct = calcPct(
-                          num,
-                          numVals,
-                          maxVal,
-                          minVal,
-                          range,
-                          METRICAS_CON_SIGNO.has(m.key),
-                        );
-                        const objetivo = METRICAS_MENOR_ES_MEJOR.has(m.key)
-                          ? minVal
-                          : maxVal;
-                        const isBest =
-                          num === objetivo && jugadoresComp.length > 1;
-                        return (
-                          <div key={d.jugador.id} className="compare-mini-row">
-                            <span
-                              className="compare-mini-nombre"
-                              style={{ color: COLORS[i] }}
-                            >
-                              {d.jugador.nombre.split(" ")[0]}
-                            </span>
-                            {/* Solo visible en PC — en móvil se oculta por CSS */}
-                            <span className="compare-mini-bar-wrap">
+            <div style={{ marginBottom: 28 }}>
+              {GRUPOS.map((g) => (
+                <div key={g.titulo}>
+                  <div className="mb-2 mt-6 text-[11px] font-bold uppercase tracking-widest text-gris-500">{g.titulo}</div>
+                  <div className="compare-grid-cards">
+                    {g.metricas.map((m) => (
+                      <div key={m.key} className="compare-mini-card">
+                        <div className="compare-mini-header">
+                          <span className="compare-mini-label">{m.label}</span>
+                          <span className="compare-mini-desc">{m.desc}</span>
+                        </div>
+                        <div className="compare-mini-vals">
+                          {filaMetrica(m).map(({ d, i, v, num, pct, isBest }) => (
+                            <div key={d.jugador.id} className="compare-mini-row">
+                              <span className="compare-mini-nombre" style={{ color: COLORS[i] }}>
+                                {d.jugador.nombre.split(" ")[0]}
+                              </span>
+                              {/* Solo visible en PC — en móvil se oculta por CSS */}
+                              <span className="compare-mini-bar-wrap">
+                                <span
+                                  className="compare-mini-bar-fill"
+                                  style={{
+                                    width: `${pct}%`,
+                                    background: num != null ? COLORS[i] : "var(--gris-700)",
+                                    opacity: num == null ? 0.5 : isBest ? 1 : 0.6,
+                                  }}
+                                />
+                              </span>
                               <span
-                                className="compare-mini-bar-fill"
-                                style={{
-                                  width: `${pct}%`,
-                                  background:
-                                    num != null ? COLORS[i] : "var(--gris-700)",
-                                  opacity: num != null ? 1 : 0.5,
-                                }}
-                              />
-                            </span>
-                            <span
-                              className="compare-mini-val"
-                              style={{
-                                color: isBest ? COLORS[i] : "var(--gris-300)",
-                              }}
-                            >
-                              {fmtVal(m, v)}
-                              {isBest ? " ★" : ""}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                                className="compare-mini-val"
+                                style={{ color: isBest ? COLORS[i] : "var(--gris-300)" }}
+                              >
+                                {fmtVal(m, v)}
+                                {isBest ? " ★" : ""}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           </div>
 
@@ -868,15 +824,16 @@ export default function ComparadorPage() {
           </div>
 
           {/* Radar */}
-          <div className="chart-card">
-            <h3>Radar comparativo</h3>
-            <ResponsiveContainer width="100%" height={320}>
-              <RadarChart data={radarData}>
+          <div className="mb-6 rounded-xl border border-gris-700 bg-gris-800 p-5">
+            <h3 className="font-display text-base font-bold text-blanco">Radar comparativo</h3>
+            <p className="mb-2 mt-1 text-xs text-gris-500">
+              Cada eje está escalado al mejor de los comparados (100%). Pasa el ratón para ver el valor real.
+            </p>
+            <ResponsiveContainer width="100%" height={340}>
+              <RadarChart data={radarData} outerRadius="78%">
                 <PolarGrid stroke="var(--gris-700)" />
-                <PolarAngleAxis
-                  dataKey="metric"
-                  tick={{ fill: "var(--gris-400)", fontSize: 12 }}
-                />
+                <PolarAngleAxis dataKey="metric" tick={{ fill: "var(--gris-400)", fontSize: 12 }} />
+                <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
                 {jugadoresComp.map((d, i) => {
                   const nombre = d.jugador?.nombre?.split(" ")[0] || "?";
                   return (
@@ -891,9 +848,7 @@ export default function ComparadorPage() {
                     />
                   );
                 })}
-                <Legend
-                  wrapperStyle={{ fontSize: 13, color: "var(--gris-300)" }}
-                />
+                <Legend wrapperStyle={{ fontSize: 13, color: "var(--gris-300)" }} />
                 <Tooltip content={<CustomTooltip />} />
               </RadarChart>
             </ResponsiveContainer>

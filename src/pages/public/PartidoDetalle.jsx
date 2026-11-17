@@ -202,6 +202,20 @@ export default function PartidoDetallePage() {
     min: diferenciaSeg <= 60 ? minCercano25 : totalesBrutos.min,
   }
 
+  // "Claves del partido": porcentajes de tiro y totales del equipo.
+  const pct = (a, i) => (i > 0 ? Math.round((a / i) * 100) : null)
+  const tcA = (totales.t2_anotados || 0) + (totales.t3_anotados || 0)
+  const tcI = (totales.t2_intentos || 0) + (totales.t3_intentos || 0)
+  const claves = [
+    { label: 'Tiros de campo', valor: pct(tcA, tcI) != null ? `${pct(tcA, tcI)}%` : '—', sub: `${tcA}/${tcI}` },
+    { label: 'Triples', valor: pct(totales.t3_anotados, totales.t3_intentos) != null ? `${pct(totales.t3_anotados, totales.t3_intentos)}%` : '—', sub: `${totales.t3_anotados || 0}/${totales.t3_intentos || 0}` },
+    { label: 'Tiros libres', valor: pct(totales.tl_anotados, totales.tl_intentos) != null ? `${pct(totales.tl_anotados, totales.tl_intentos)}%` : '—', sub: `${totales.tl_anotados || 0}/${totales.tl_intentos || 0}` },
+    { label: 'Rebotes', valor: totales.rt ?? 0, sub: `${totales.ro ?? 0} of · ${totales.rd ?? 0} def` },
+    { label: 'Asistencias', valor: totales.as_ ?? 0, sub: '' },
+    { label: 'Recuperaciones', valor: totales.rec ?? 0, sub: '' },
+    { label: 'Pérdidas', valor: totales.per ?? 0, sub: '' },
+  ]
+
   return (
     <div className="page">
       <Link to="/calendario" state={{ fecha: partido.fecha }} style={{ color: 'var(--gris-500)', fontSize: 13, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, marginBottom: 20 }}>
@@ -273,6 +287,18 @@ export default function PartidoDetallePage() {
         </div>
       ) : (
         <>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+            {claves.map(c => (
+              <div key={c.label} className="rounded-lg border border-gris-700 bg-gris-800 px-3 py-2">
+                <div className="truncate text-[9.5px] font-bold uppercase tracking-widest text-gris-500">{c.label}</div>
+                <div className="mt-1 flex items-baseline gap-2 whitespace-nowrap">
+                  <span className="font-display text-lg font-bold leading-none text-blanco">{c.valor}</span>
+                  {c.sub && <span className="text-[10.5px] text-gris-500">{c.sub}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+
           <div className="card" style={{ marginTop: 20 }}>
             <h3 style={{ marginTop: 0 }}>Podio del partido</h3>
             <div className="podio-filtros">

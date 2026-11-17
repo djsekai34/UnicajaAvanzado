@@ -7,7 +7,8 @@ import FiltrosBar from '../../components/public/Filtros'
 import AniversarioBadge from '../../components/public/Aniversario'
 import EquipoRecordCard from '../../components/public/EquipoRecordTarjeta'
 import CapturaBoton from '../../components/public/CapturaBoton'
-import TablaSede from '../../components/public/TablaLV'
+import TablaSede from '../../components/public/TablaSede'
+import SeccionTitulo from '../../components/public/SeccionTitulo'
 import trofeoACB from '../../assets/titulos/acb.png'
 import trofeoBCL from '../../assets/titulos/bcl.png'
 import trofeoCopa from '../../assets/titulos/copa.png'
@@ -70,7 +71,6 @@ const RANKING_CATS = [
   { key: 'tl_pct', label: '%TL', get: d => pctTiro(d.stats.tl_anotados, d.stats.tl_intentos), fmt: v => v + '%' },
 ]
 
-const MEDALLAS = ['🥇', '🥈', '🥉']
 
 export default function EquipoPage() {
   const data = usePublicData()
@@ -91,6 +91,21 @@ export default function EquipoPage() {
     [data.statsFiltradas]
   )
   const media = key => numPartidosConStats > 0 ? totales[key] / numPartidosConStats : 0
+
+  // Minutos totales del equipo: en cada partido son siempre múltiplos de 25
+  // (200 en tiempo reglamentario, 225 con una prórroga...). Si la suma real
+  // de un partido se queda a menos de un minuto de esa cifra, se redondea a
+  // ella (pequeños desajustes de segundos al anotar el acta) — igual que en
+  // el detalle del partido — y luego se suman todos los partidos.
+  const minutosEquipo = useMemo(() => {
+    const porPartido = {}
+    data.statsFiltradas.forEach(s => { (porPartido[s.partido_id] ||= []).push(s) })
+    return Object.values(porPartido).reduce((acc, st) => {
+      const bruto = calcTeamTotals(st).min
+      const limpio = Math.round(bruto / 25) * 25
+      return acc + (Math.abs(bruto - limpio) * 60 <= 60 ? limpio : bruto)
+    }, 0)
+  }, [data.statsFiltradas])
 
   // Puntos encajados: no viene de las stats de jugadores, sino del marcador
   // del rival guardado en cada partido (puntos_rival).
@@ -207,14 +222,38 @@ export default function EquipoPage() {
       ) : (
         <>
           {/* ── TOTALES Y MEDIAS DEL EQUIPO ── */}
-          <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', borderLeft: '3px solid var(--verde)', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
-            <span style={{ color: 'var(--blanco)', fontWeight: 700 }}>Producción del equipo</span> — suma de las estadísticas de todos los jugadores en los partidos filtrados. El número grande es la media por partido; debajo, el total acumulado de la temporada (o del rango filtrado).
+          <SeccionTitulo titulo="Producción del equipo" className="mt-2">
+            Suma de todos los jugadores en los partidos filtrados. Grande: media por partido; debajo, total acumulado.
+          </SeccionTitulo>
+
+          {/* Anotación: puntos a favor, en contra y diferencia */}
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {[
+              { label: 'Puntos a favor', valor: rnd(media('pts')), total: rnd(totales.pts), color: 'text-lima' },
+              { label: 'Puntos encajados', valor: rnd(mediaPuntosEncajados), total: rnd(totalPuntosEncajados), color: 'text-blanco' },
+              {
+                label: 'Diferencia',
+                valor: media('pts') != null && mediaPuntosEncajados != null ? rnd(media('pts') - mediaPuntosEncajados) : null,
+                color: 'text-blanco', diferencia: true,
+              },
+            ].map(t => {
+              const dif = t.diferencia && t.valor != null
+              return (
+                <div key={t.label} className="rounded-xl border border-gris-700 bg-gris-800 px-4 py-3">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-gris-500">{t.label}</div>
+                  <div className={`mt-1.5 font-display text-3xl font-bold leading-none ${dif ? (t.valor > 0 ? 'text-success' : t.valor < 0 ? 'text-danger' : 'text-blanco') : t.color}`}>
+                    {t.valor == null ? '—' : dif && t.valor > 0 ? `+${t.valor}` : t.valor}
+                  </div>
+                  <div className="mt-1.5 text-[11px] text-gris-500">
+                    {t.diferencia ? 'Media por partido' : `Media por partido · Total ${t.total ?? '—'}`}
+                  </div>
+                </div>
+              )
+            })}
           </div>
 
-          <div className="stat-grid">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { label: 'Puntos', value: rnd(media('pts')), total: rnd(totales.pts), accent: true },
-              { label: 'Puntos encajados', value: rnd(mediaPuntosEncajados), total: rnd(totalPuntosEncajados) },
               { label: 'Rebotes', value: rnd(media('rt')), total: rnd(totales.rt) },
               { label: 'Asistencias', value: rnd(media('as_')), total: rnd(totales.as_) },
               { label: 'Recuperaciones', value: rnd(media('rec')), total: rnd(totales.rec) },
@@ -222,46 +261,53 @@ export default function EquipoPage() {
               { label: 'Pérdidas', value: rnd(media('per')), total: rnd(totales.per) },
               { label: 'Faltas', value: rnd(media('fp')), total: rnd(totales.fp) },
               { label: 'Valoración', value: rnd(media('val')), total: rnd(totales.val), lima: true },
-              { label: 'Minutos', value: rnd(totales.min), soloTotal: true },
-            ].map(s => (
-              <div key={s.label} className={`stat-card${s.accent ? ' accent' : s.lima ? ' lima' : ''}`}>
-                <div className="sc-label">{s.label}</div>
-                <div className="sc-value">{s.value ?? '—'}</div>
-                <div className="sc-sub">{s.soloTotal ? 'Total jugados en el año' : `Total: ${s.total ?? '—'}`}</div>
+              { label: 'Minutos', value: rnd(minutosEquipo), soloTotal: true },
+            ].map(st => (
+              <div key={st.label} className="rounded-xl border border-gris-700 bg-gris-800 px-4 py-3">
+                <div className="text-[10px] font-bold uppercase tracking-widest text-gris-500">{st.label}</div>
+                <div className={`mt-1.5 font-display text-2xl font-bold leading-none ${st.lima ? 'text-lima' : 'text-blanco'}`}>{st.value ?? '—'}</div>
+                <div className="mt-1.5 text-[11px] text-gris-500">{st.soloTotal ? 'Total del año' : `Total ${st.total ?? '—'}`}</div>
               </div>
             ))}
           </div>
 
-          <div className="adv-grid">
-            <div className="adv-card">
-              <div className="adv-label">TC</div>
-              <div className="adv-name">{rnd(totales.t2_anotados + totales.t3_anotados)}/{rnd(totales.t2_intentos + totales.t3_intentos)} de media</div>
-              <div className="adv-value pct">{tcpct != null ? tcpct + '%' : '—'}</div>
-            </div>
-            <div className="adv-card">
-              <div className="adv-label">T2</div>
-              <div className="adv-name">{rnd(totales.t2_anotados)}/{rnd(totales.t2_intentos)} de media</div>
-              <div className="adv-value pct">{t2pct != null ? t2pct + '%' : '—'}</div>
-            </div>
-            <div className="adv-card">
-              <div className="adv-label">T3</div>
-              <div className="adv-name">{rnd(totales.t3_anotados)}/{rnd(totales.t3_intentos)} de media</div>
-              <div className="adv-value pct">{t3pct != null ? t3pct + '%' : '—'}</div>
-            </div>
-            <div className="adv-card">
-              <div className="adv-label">TL</div>
-              <div className="adv-name">{rnd(totales.tl_anotados)}/{rnd(totales.tl_intentos)} de media</div>
-              <div className="adv-value pct">{tlpct != null ? tlpct + '%' : '—'}</div>
-            </div>
+          {/* Tiro: porcentaje + barra + anotados/intentos por partido */}
+          <SeccionTitulo titulo="Tiro" color="#9DC41A">Porcentajes del equipo y lo que anota / intenta de media en cada partido.</SeccionTitulo>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              { label: 'Tiros de campo', sub: 'TC', pct: tcpct, a: totales.t2_anotados + totales.t3_anotados, i: totales.t2_intentos + totales.t3_intentos },
+              { label: 'Tiros de 2', sub: 'T2', pct: t2pct, a: totales.t2_anotados, i: totales.t2_intentos },
+              { label: 'Triples', sub: 'T3', pct: t3pct, a: totales.t3_anotados, i: totales.t3_intentos },
+              { label: 'Tiros libres', sub: 'TL', pct: tlpct, a: totales.tl_anotados, i: totales.tl_intentos },
+            ].map(t => (
+              <div key={t.sub} className="rounded-xl border border-gris-700 bg-negro px-4 py-3.5">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-gris-500">{t.label}</span>
+                  <span className="text-[10px] font-bold text-gris-600">{t.sub}</span>
+                </div>
+                <div className="mt-1 font-display text-3xl font-bold leading-none text-lima">{t.pct != null ? `${t.pct}%` : '—'}</div>
+                <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-gris-800">
+                  <div className="h-full rounded-full bg-lima" style={{ width: `${Math.min(t.pct ?? 0, 100)}%` }} />
+                </div>
+                <div className="mt-2 text-[11px] text-gris-500">
+                  {numPartidosConStats > 0 ? `${rnd(t.a / numPartidosConStats)} / ${rnd(t.i / numPartidosConStats)} por partido` : '—'}
+                </div>
+              </div>
+            ))}
           </div>
 
           {/* ── LOCAL VS VISITANTE ── */}
-          {sedes.length >= 2 && (
+          {sedes.length >= 1 && (
             <>
-              <div style={{ marginTop: 8, marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', borderLeft: '3px solid #60A5FA', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
-                <span style={{ color: 'var(--blanco)', fontWeight: 700 }}>Local vs visitante</span> — las medias del equipo separadas según dónde se jugó el partido. En verde, el mejor registro de cada fila.
-              </div>
-              <div className="card" style={{ marginBottom: 28 }}>
+              <SeccionTitulo titulo="Local vs visitante" color="#60A5FA">
+                Las medias del equipo separadas según dónde se jugó el partido. La ★ marca el mejor registro de cada fila.
+              </SeccionTitulo>
+              <div className="card" style={{ marginBottom: 8, padding: '16px 20px' }}>
+                {sedes.length === 1 && (
+                  <p style={{ fontSize: 12, color: '#9CA3AF', marginBottom: 10 }}>
+                    Con los filtros actuales solo hay partidos de sede «{sedes[0].nombre}», así que no hay con qué compararlos. Cambia el filtro o revisa la sede de los partidos en el admin (Partidos).
+                  </p>
+                )}
                 <TablaSede
                   cabeceras={sedes.map(x => x.nombre)}
                   filas={[
@@ -283,9 +329,9 @@ export default function EquipoPage() {
           {/* ── TÍTULOS ── */}
           {data.competiciones.length > 0 && (
             <>
-              <div style={{ marginTop: 8, marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', borderLeft: '3px solid #5C2D91', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6 }}>
-                <span style={{ color: 'var(--blanco)', fontWeight: 700 }}>Títulos</span> — competiciones conseguidas {temporadaNombre ? `en la temporada ${temporadaNombre}` : 'esta temporada'}.
-              </div>
+              <SeccionTitulo titulo="Títulos" color="#A78BFA">
+                Competiciones conseguidas {temporadaNombre ? `en la temporada ${temporadaNombre}` : 'esta temporada'}.
+              </SeccionTitulo>
 
               <div className="titulos-grid">
                 {data.competiciones.filter(c => TROFEO_IMG[c.nombre]).map(c => {
@@ -318,58 +364,101 @@ export default function EquipoPage() {
           )}
 
           {/* ── RANKINGS ── */}
-          <div style={{ marginTop: 8, marginBottom: 16, padding: '12px 16px', background: 'var(--gris-800)', borderLeft: '3px solid var(--lima)', borderRadius: 'var(--radius)', fontSize: 13, color: 'var(--gris-400)', lineHeight: 1.6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-            <div>
-              <span style={{ color: 'var(--blanco)', fontWeight: 700 }}>Rankings</span> — top 5 de la plantilla por media en cada estadística, por competición, tramo de meses, mes en concreto. Pulsa en un jugador para ir a su ficha.
-            </div>
-            <button className="btn btn-ghost btn-sm" onClick={iniciarCapturaRanking} disabled={ocultandoBotones}>
-              {ocultandoBotones ? <><span className="spinner" /> Generando...</> : '📸 Descargar ranking'}
-            </button>
-            <CapturaBoton
+          <SeccionTitulo
+            titulo="Rankings"
+            color="#9DC41A"
+            derecha={
+              <button className="btn btn-ghost btn-sm" onClick={iniciarCapturaRanking} disabled={ocultandoBotones}>
+                {ocultandoBotones ? <><span className="spinner" /> Generando...</> : '📸 Descargar ranking'}
+              </button>
+            }
+          >
+            Top 5 de la plantilla por media en cada estadística. Pulsa en un jugador para ir a su ficha.
+          </SeccionTitulo>
+          <CapturaBoton
               ref={capturaBotonRef}
               targetRef={rankingsRef}
               mostrarBoton={false}
               onDone={() => setOcultandoBotones(false)}
               filename="ranking-unicaja-avanzado"
             />
-          </div>
 
           <div ref={rankingsRef} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, padding: 4 }}>
             {rankings.map(cat => {
               const abierto = !!expandido[cat.key]
               const lista = abierto ? cat.ordenado : cat.ordenado.slice(0, 5)
+              // Barra de cada fila proporcional al líder (solo si el líder es > 0)
+              const maximo = cat.ordenado.length ? cat.get(cat.ordenado[0]) : 0
+              const pctBarra = (v) => (maximo > 0 && v > 0 ? Math.max((v / maximo) * 100, 4) : 0)
               return (
-              <div key={cat.key} className="card">
-                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15, marginBottom: 14, color: 'var(--blanco)' }}>{cat.label}</h3>
+              <div key={cat.key} style={{ background: 'var(--gris-800)', border: '1px solid var(--gris-700)', borderRadius: 14, padding: '14px 14px 12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, padding: '0 4px' }}>
+                  <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14, color: 'var(--blanco)', margin: 0 }}>{cat.label}</h3>
+                  <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.8px', textTransform: 'uppercase', color: 'var(--gris-500)' }}>
+                    {abierto ? `Todos (${cat.ordenado.length})` : 'Top 5'}
+                  </span>
+                </div>
                 {lista.length === 0 ? (
-                  <p style={{ fontSize: 13, color: 'var(--gris-500)' }}>Sin datos.</p>
+                  <p style={{ fontSize: 13, color: 'var(--gris-500)', padding: '0 4px' }}>Sin datos.</p>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {lista.map((d, i) => (
-                      <Link
-                        key={d.jugador.id}
-                        to={`/${slugify(d.jugador.nombre)}`}
-                        className="ranking-row"
-                      >
-                        <span style={{ width: 22, textAlign: 'center', fontSize: i < 3 ? 16 : 12, color: i < 3 ? undefined : 'var(--gris-500)', fontWeight: 700 }}>
-                          {MEDALLAS[i] || `${i + 1}º`}
-                        </span>
-                        <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--verde)', fontSize: 12, minWidth: 24 }}>
-                          #{d.jugador.dorsal}
-                        </span>
-                        <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: 'var(--blanco)' }}>{d.jugador.nombre}</span>
-                        <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15, color: 'var(--lima)' }}>
-                          {cat.fmt(cat.get(d))}
-                        </span>
-                      </Link>
-                    ))}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    {lista.map((d, i) => {
+                      const lider = i === 0
+                      const tam = lider ? 40 : 28
+                      return (
+                        <Link
+                          key={d.jugador.id}
+                          to={`/${slugify(d.jugador.nombre)}`}
+                          className="rk-fila"
+                          style={{
+                            display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none',
+                            padding: lider ? '10px 8px' : '7px 8px', borderRadius: 10,
+                            background: lider ? 'var(--negro)' : 'transparent',
+                            border: lider ? '1px solid var(--gris-700)' : '1px solid transparent',
+                            marginBottom: lider ? 6 : 0,
+                          }}
+                        >
+                          <span style={{
+                            width: 20, height: 20, borderRadius: '50%', flexShrink: 0,
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            fontSize: 11, fontWeight: 800, fontFamily: 'var(--font-display)',
+                            background: lider ? 'var(--lima)' : 'var(--gris-700)',
+                            color: lider ? 'var(--negro)' : 'var(--gris-300)',
+                          }}>{i + 1}</span>
+                          <div style={{
+                            width: tam, height: tam, borderRadius: '50%', flexShrink: 0,
+                            background: 'var(--gris-700)',
+                            backgroundImage: d.jugador.foto_url ? `url("${d.jugador.foto_url}")` : 'none',
+                            backgroundSize: 'cover', backgroundPosition: 'center top', backgroundRepeat: 'no-repeat',
+                            border: lider ? '2px solid var(--lima)' : '1px solid var(--gris-600)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: lider ? 13 : 10, color: 'var(--verde)',
+                          }}>
+                            {!d.jugador.foto_url && `#${d.jugador.dorsal}`}
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: lider ? 14 : 13, fontWeight: 600, color: 'var(--blanco)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {d.jugador.nombre}
+                            </div>
+                            {pctBarra(cat.get(d)) > 0 && (
+                              <div style={{ height: 3, background: 'var(--gris-700)', borderRadius: 99, marginTop: 5 }}>
+                                <div style={{ height: '100%', width: `${pctBarra(cat.get(d))}%`, background: lider ? 'var(--lima)' : 'var(--verde)', borderRadius: 99 }} />
+                              </div>
+                            )}
+                          </div>
+                          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: lider ? 20 : 15, color: lider ? 'var(--lima)' : 'var(--gris-300)', flexShrink: 0 }}>
+                            {cat.fmt(cat.get(d))}
+                          </span>
+                        </Link>
+                      )
+                    })}
                   </div>
                 )}
                 {cat.ordenado.length > 5 && (
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    style={{ width: '100%', marginTop: 12, justifyContent: 'center', display: ocultandoBotones ? 'none' : 'flex' }}
+                    style={{ width: '100%', marginTop: 10, justifyContent: 'center', display: ocultandoBotones ? 'none' : 'flex' }}
                     onClick={() => toggleExpandido(cat.key)}
                   >
                     {abierto ? 'Ver menos' : `Ver todo (${cat.ordenado.length})`}
@@ -381,6 +470,7 @@ export default function EquipoPage() {
           </div>
         </>
       )}
+      <style>{`.rk-fila:hover { background: var(--gris-900) !important; }`}</style>
     </div>
   )
 }
