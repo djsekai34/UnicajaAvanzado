@@ -60,17 +60,6 @@ const CAMPOS = [
 // registra" y las medias de la ficha del jugador no se desvirtúan.
 const CAMPOS_SIN_BCL = ['tr', 'mat', 'fr']
 
-// En BCL solo se piden los campos de su box score, y en el mismo orden en
-// que aparecen allí, para meter los datos de corrido sin saltar de un campo
-// a otro. Los puntos se ven igual que en ACB, pero no se escriben: se calculan solos de los tiros anotados.
-const CAMPOS_BCL_ORDEN = [
-  'min', 'pts',
-  't2_anotados', 't2_intentos',
-  't3_anotados', 't3_intentos',
-  'tl_anotados', 'tl_intentos',
-  'ro', 'rd', 'as_', 'fp', 'per', 'rec', 'tap', 'plus_minus', 'val',
-]
-
 const emptyStats = () => Object.fromEntries(CAMPOS.map(c => [c.key, '']))
 
 // Motivos posibles cuando un jugador convocado/de la plantilla NO juega un
@@ -120,6 +109,8 @@ export default function StatsPartido() {
   const [draftsTitular, setDraftsTitular] = useState({})
   const [ausenciasMap, setAusenciasMap] = useState({})
   const [saving, setSaving] = useState(false)
+  const [rivalInput, setRivalInput] = useState('')
+  const [guardandoRival, setGuardandoRival] = useState(false)
   const [loading, setLoading] = useState(true)
 
   const esBCL = partido?.competiciones?.nombre === 'BCL'
@@ -131,6 +122,7 @@ export default function StatsPartido() {
       .eq('id', id)
       .single()
     setPartido(p)
+    setRivalInput(p?.puntos_rival ?? '')
 
     const { data: jugs } = await supabase
       .from('jugadores')
@@ -170,6 +162,18 @@ export default function StatsPartido() {
       ? stats.reduce((sum, s) => sum + (s.pts || 0), 0)
       : null
     await supabase.from('partidos').update({ puntos_unicaja: total }).eq('id', id)
+  }
+
+  // Marcador del rival: se guarda aparte de las stats de los jugadores
+  const guardarRival = async () => {
+    const valor = rivalInput === '' ? null : Number(rivalInput)
+    if (valor !== null && (!Number.isFinite(valor) || valor < 0)) { toast.error('Marcador no válido'); return }
+    setGuardandoRival(true)
+    const { error } = await supabase.from('partidos').update({ puntos_rival: valor }).eq('id', id)
+    setGuardandoRival(false)
+    if (error) { toast.error('Error al guardar el marcador del rival'); return }
+    setPartido(prev => ({ ...prev, puntos_rival: valor }))
+    toast.success(valor === null ? 'Marcador del rival borrado' : 'Marcador del rival guardado')
   }
 
   const openEdit = (jugador) => {
@@ -337,10 +341,29 @@ export default function StatsPartido() {
               <span className={badgeClass(partido.competiciones?.nombre)}>{partido.competiciones?.nombre}</span>
               <span className={`badge ${partido.es_local === null ? 'badge-neutral' : partido.es_local ? 'badge-local' : 'badge-visit'}`}>{partido.es_local === null ? 'Sede neutra' : partido.es_local ? 'Local' : 'Visitante'}</span>
               {partido.puntos_unicaja != null && (
-                <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 18, color: partido.puntos_unicaja > partido.puntos_rival ? '#4ADE80' : '#F87171' }}>
-                  {partido.puntos_unicaja} – {partido.puntos_rival}
+                <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 18, color: partido.puntos_rival == null ? 'var(--gris-300)' : partido.puntos_unicaja > partido.puntos_rival ? '#4ADE80' : '#F87171' }}>
+                  {partido.puntos_unicaja} – {partido.puntos_rival ?? '?'}
                 </span>
               )}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label style={{ fontSize: 12, color: 'var(--gris-500)' }}>Puntos {partido.rival}</label>
+              <input
+                type="number"
+                min={0}
+                value={rivalInput}
+                onChange={e => setRivalInput(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') guardarRival() }}
+                placeholder="80"
+                style={{ width: 76 }}
+              />
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={guardarRival}
+                disabled={guardandoRival || String(rivalInput) === String(partido.puntos_rival ?? '')}
+              >
+                {guardandoRival ? '...' : 'Guardar'}
+              </button>
             </div>
             <div style={{ marginLeft: 'auto', fontSize: 13, color: 'var(--gris-500)' }}>
               {yaMetidos.length} con stats · {Object.keys(ausenciasMap).length} de baja · {jugadores.length} en plantilla
@@ -452,11 +475,9 @@ export default function StatsPartido() {
                         {s.plus_minus != null ? (s.plus_minus > 0 ? `+${s.plus_minus}` : s.plus_minus) : '—'}
                       </td>
                       <td style={{ color: 'var(--lima)', fontWeight: 700 }}>{s.val ?? '—'}</td>
-                      <td className="col-sticky-right">
-                        <div style={{ display: 'flex', gap: 6, whiteSpace: 'nowrap' }}>
-                          <button className="btn btn-ghost btn-sm" onClick={() => openEdit(j)}>Editar</button>
-                          <button className="btn btn-danger btn-sm" onClick={() => handleDelete(j.id)}>×</button>
-                        </div>
+                      <td className="col-sticky-right" style={{ display: 'flex', gap: 6 }}>
+                        <button className="btn btn-ghost btn-sm" onClick={() => openEdit(j)}>Editar</button>
+                        <button className="btn btn-danger btn-sm" onClick={() => handleDelete(j.id)}>×</button>
                       </td>
                     </tr>
                   )
@@ -582,11 +603,11 @@ export default function StatsPartido() {
                 {/* Grid de inputs */}
                 {esBCL && (
                   <div style={{ marginBottom: 10, fontSize: 12, color: 'var(--gris-500)' }}>
-                    En BCL solo se piden los campos de su box score, en su mismo orden (los puntos salen solos de los tiros).
+                    BCL no registra TR, MAT ni FR en su box score, por eso no se piden aquí.
                   </div>
                 )}
                 <div className="stats-input-grid">
-                  {(esBCL ? CAMPOS_BCL_ORDEN.map(k => CAMPOS.find(c => c.key === k)) : CAMPOS).map(c => (
+                  {CAMPOS.filter(c => !(esBCL && CAMPOS_SIN_BCL.includes(c.key))).map(c => (
                     <div key={c.key} className="form-group">
                       <label>
                         {c.label}
