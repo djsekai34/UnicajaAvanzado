@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
-import { Outlet, NavLink, Link } from "react-router-dom";
+import { Outlet, NavLink, Link, useLocation } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import logoPorDefecto from "../../assets/Unicaja.png";
 import { useLogoConfig } from "../../hooks/useLogoConfig";
+import { useNavidad } from "../../hooks/useNavidad";
+import AdornoNavidad, { ArbolNavidad } from "./AdornoNavidad";
+import LogoMarca from "./LogoMarca";
 
 export default function PublicLayout() {
   const [temporadaActiva, setTemporadaActiva] = useState(null);
   const { logoUrl } = useLogoConfig();
+  const { navidad, texto: textoNavidad, estrella: estrellaNavidad } = useNavidad();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     async function load() {
@@ -30,14 +35,9 @@ export default function PublicLayout() {
 
   return (
     <div className="pub-layout">
-      <nav className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gris-800 bg-negro/90 px-4 py-2.5 backdrop-blur-xl sm:px-8 lg:h-16 lg:flex-nowrap lg:py-0">
+      <nav className={`sticky top-0 z-50 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gris-800 bg-negro/90 px-4 py-2.5 backdrop-blur-xl sm:px-8 ${logoUrl ? "lg:h-[76px]" : "lg:h-16"} lg:flex-nowrap lg:py-0`}>
         <Link to="/" className="flex shrink-0 items-center gap-3 no-underline">
-          <img
-            src={logoUrl || logoPorDefecto}
-            alt="Unicaja"
-            className="h-8 sm:h-9"
-            onError={(e) => (e.target.style.display = "none")}
-          />
+          <LogoMarca personalizado={!!logoUrl} src={logoUrl || logoPorDefecto} className="h-8 sm:h-9" alturaPersonalizada={60} />
           <h1 className="m-0 font-display text-[15px] font-bold text-blanco sm:text-lg">
             Unicaja <span className="text-verde">Avanzado</span>
           </h1>
@@ -70,7 +70,9 @@ export default function PublicLayout() {
           <span>Creador del proyecto</span>
         </Link>
       </nav>
-      <main className="pub-main">
+      {navidad && <AdornoNavidad />}
+      <main className="pub-main" style={{ position: "relative" }}>
+        {navidad && <ArbolNavidad key={pathname} texto={textoNavidad} estrella={estrellaNavidad} />}
         <Outlet />
       </main>
       <footer className="flex flex-wrap items-center justify-center gap-1.5 border-t border-gris-800 px-4 py-5 text-center text-xs text-gris-500 sm:px-8">

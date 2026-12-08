@@ -3,6 +3,7 @@ import { Outlet, NavLink } from 'react-router-dom'
 import logoPorDefecto from '../assets/Unicaja.png'
 import { useAuth } from '../context/AuthContext'
 import { useLogoConfig } from '../hooks/useLogoConfig'
+import LogoMarca from './public/LogoMarca'
 
 const IconGrid = () => (
   <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -86,7 +87,7 @@ export default function AdminLayout() {
       <aside className={`sidebar${panelOculto ? ' oculto' : ''}`}>
         <div className="sidebar-logo">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <img src={logoUrl || logoPorDefecto} alt="Unicaja" style={{ height: 40 }} />
+            <LogoMarca personalizado={!!logoUrl} src={logoUrl || logoPorDefecto} height={40} alturaPersonalizada={44} />
             <button
               className="btn-toggle-panel"
               onClick={togglePanel}

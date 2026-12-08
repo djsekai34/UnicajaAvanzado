@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import toast from 'react-hot-toast'
 import logoPorDefecto from '../../assets/Unicaja.png'
 import { useLogoConfig } from '../../hooks/useLogoConfig'
+import LogoMarca from '../../components/public/LogoMarca'
 
 export default function LoginPage() {
   const { signIn } = useAuth()
@@ -30,7 +31,7 @@ export default function LoginPage() {
     <div className="login-page">
       <div className="login-card">
         <div className="login-logo">
-          <img src={logoUrl || logoPorDefecto} alt="Unicaja" style={{ height: 72, marginBottom: 12 }} />
+          <LogoMarca personalizado={!!logoUrl} src={logoUrl || logoPorDefecto} height={72} alturaPersonalizada={84} style={{ marginBottom: 12 }} />
           <h1>Unicaja <span style={{ color: 'var(--verde)' }}>Avanzado</span></h1>
           <p>Panel de administración</p>
         </div>

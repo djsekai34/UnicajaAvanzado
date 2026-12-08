@@ -20,7 +20,10 @@ const CAMPO =
   'h-9 w-full min-w-0 cursor-pointer rounded-lg border border-gris-700 bg-negro px-3 text-[13px] text-blanco outline-none transition-colors hover:border-gris-600 focus:border-verde [color-scheme:dark]'
 
 // Fechas: menos padding y letra algo menor para que «dd/mm/aaaa» no se tape con el icono del calendario
-const FECHA = CAMPO.replace('px-3 text-[13px]', 'pl-2.5 pr-1.5 text-[12px]')
+// En móvil (sobre todo iOS/Safari) los input date ignoran el ancho y se hacen enormes:
+// appearance-none + block + max-w-full + min-w-0 los obliga a respetar la celda.
+const FECHA = CAMPO.replace('px-3 text-[13px]', 'pl-2.5 pr-1.5 text-[12px]') +
+  ' block max-w-full min-w-0 appearance-none [-webkit-appearance:none] [&::-webkit-date-and-time-value]:min-h-0 [&::-webkit-date-and-time-value]:text-left [&::-webkit-datetime-edit]:p-0'
 
 function Campo({ label, children }) {
   return (

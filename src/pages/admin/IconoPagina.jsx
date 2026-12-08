@@ -2,17 +2,35 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
 import logoPorDefecto from '../../assets/Unicaja.png'
+import LogoMarca from '../../components/public/LogoMarca'
+import { ESTRELLAS_NAVIDAD } from '../../components/public/AdornoNavidad'
 
 export default function IconoPagina() {
   const [logoUrl, setLogoUrl] = useState(null)
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [confirmarRestaurar, setConfirmarRestaurar] = useState(false)
+  const [navidad, setNavidad] = useState(false)
+  const [guardandoNavidad, setGuardandoNavidad] = useState(false)
+  const [texto, setTexto] = useState('')
+  const [estrella, setEstrella] = useState('estrella')
+  const [guardado, setGuardado] = useState({ texto: '', estrella: 'estrella' })
+  const [guardandoTitulo, setGuardandoTitulo] = useState(false)
 
   const load = async () => {
     setLoading(true)
     const { data } = await supabase.from('configuracion').select('logo_url').eq('id', 1).single()
     setLogoUrl(data?.logo_url || null)
+    // Consulta aparte: si la columna `navidad` aún no existe, no rompe el logo
+    let cfg = null
+    for (const cols of ['navidad, navidad_titulo, navidad_estrella', 'navidad, navidad_titulo', 'navidad']) {
+      const r = await supabase.from('configuracion').select(cols).eq('id', 1).single()
+      if (!r.error) { cfg = r.data; break }
+    }
+    setNavidad(cfg?.navidad === true)
+    const t = (cfg?.navidad_titulo ?? '¡Felices Fiestas!').trim()
+    const e = cfg?.navidad_estrella || 'estrella'
+    setTexto(t); setEstrella(e); setGuardado({ texto: t, estrella: e })
     setLoading(false)
   }
 
@@ -23,6 +41,29 @@ export default function IconoPagina() {
     if (error) { toast.error(`Error al guardar: ${error.message || 'error desconocido'}`); return false }
     setLogoUrl(nuevaUrl)
     return true
+  }
+
+  const cambiarNavidad = async () => {
+    const nuevo = !navidad
+    setGuardandoNavidad(true)
+    const { error } = await supabase.from('configuracion').update({ navidad: nuevo, updated_at: new Date().toISOString() }).eq('id', 1)
+    setGuardandoNavidad(false)
+    if (error) {
+      toast.error('No se pudo guardar. ¿Creaste la columna «navidad» en Supabase? (mira el aviso de abajo)')
+      return
+    }
+    setNavidad(nuevo)
+    toast.success(nuevo ? 'Adornos navideños activados' : 'Adornos navideños desactivados')
+  }
+
+  const guardarArbol = async () => {
+    const t = texto.trim()
+    setGuardandoTitulo(true)
+    const { error } = await supabase.from('configuracion').update({ navidad_titulo: t, navidad_estrella: estrella, updated_at: new Date().toISOString() }).eq('id', 1)
+    setGuardandoTitulo(false)
+    if (error) { toast.error('No se pudo guardar. ¿Creaste las columnas «navidad_titulo» y «navidad_estrella»? (mira el aviso de abajo)'); return }
+    setTexto(t); setGuardado({ texto: t, estrella })
+    toast.success('Arbolito guardado')
   }
 
   const handleUpload = async (e) => {
@@ -67,11 +108,9 @@ export default function IconoPagina() {
             border: '1px solid var(--gris-700)', display: 'flex', alignItems: 'center',
             justifyContent: 'center', padding: 16,
           }}>
-            <img
-              src={logoUrl || logoPorDefecto}
-              alt="Icono actual"
-              style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
-            />
+            {logoUrl
+              ? <LogoMarca personalizado src={logoUrl} alturaPersonalizada={110} alt="Icono actual" />
+              : <img src={logoPorDefecto} alt="Icono actual" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />}
           </div>
 
           <p style={{ fontSize: 12.5, color: 'var(--gris-500)', textAlign: 'center', margin: 0 }}>
@@ -90,6 +129,60 @@ export default function IconoPagina() {
             )}
           </div>
         </div>
+      </div>
+
+
+      <div className="card" style={{ maxWidth: 520, marginTop: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 16 }}>🎄 Adornos navideños</h3>
+            <p style={{ fontSize: 12.5, color: 'var(--gris-500)', margin: '6px 0 0' }}>
+              Guirnalda de luces bajo el menú y nieve suave en toda la web. Desactívalo cuando pasen las fiestas y
+              vuelve a activarlo el año que viene.
+            </p>
+          </div>
+          <button
+            className={navidad ? 'btn btn-ghost' : 'btn btn-primary'}
+            onClick={cambiarNavidad}
+            disabled={guardandoNavidad}
+          >
+            {guardandoNavidad ? '...' : navidad ? 'Desactivar' : 'Activar'}
+          </button>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap', marginTop: 16 }}>
+          <div style={{ flex: 1, minWidth: 150 }}>
+            <label style={{ display: 'block', fontSize: 12, color: 'var(--gris-500)', marginBottom: 6 }}>Estrella del arbolito</label>
+            <select value={estrella} onChange={e => setEstrella(e.target.value)} style={{ width: '100%' }}>
+              {ESTRELLAS_NAVIDAD.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+            </select>
+          </div>
+          <div style={{ flex: 1, minWidth: 150 }}>
+            <label style={{ display: 'block', fontSize: 12, color: 'var(--gris-500)', marginBottom: 6 }}>Texto (vacío = sin texto)</label>
+            <input
+              type="text" value={texto} maxLength={30} placeholder="¡Felices Fiestas!" style={{ width: '100%' }}
+              onChange={e => setTexto(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') guardarArbol() }}
+            />
+          </div>
+          <button
+            className="btn btn-primary"
+            onClick={guardarArbol}
+            disabled={guardandoTitulo || (texto.trim() === guardado.texto && estrella === guardado.estrella)}
+          >
+            {guardandoTitulo ? '...' : 'Guardar'}
+          </button>
+        </div>
+        <p style={{ fontSize: 11.5, color: 'var(--gris-500)', margin: '8px 0 0' }}>
+          Un arbolito en el centro de la cabecera de cada página. La «estrella» de la punta puede ser un trofeo de los de la web.
+        </p>
+        <p style={{ fontSize: 11.5, color: 'var(--gris-500)', margin: '8px 0 0' }}>
+          Cada título sale encima de su arbolito (déjalo vacío para quitarlo). Máximo 30 letras cada uno.
+        </p>
+        <p style={{ fontSize: 11.5, color: 'var(--gris-500)', margin: '14px 0 0', lineHeight: 1.5 }}>
+          Estado: <strong style={{ color: navidad ? '#4ADE80' : 'var(--gris-300)' }}>{navidad ? 'activados' : 'desactivados'}</strong>.
+          Solo la primera vez, ejecuta esto en el SQL Editor de Supabase:{' '}
+          <code>alter table configuracion add column if not exists navidad boolean not null default false, add column if not exists navidad_titulo text default '¡Felices Fiestas!', add column if not exists navidad_estrella text default 'estrella';</code>
+        </p>
       </div>
 
       {confirmarRestaurar && (
