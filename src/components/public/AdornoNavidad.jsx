@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import trofeoACB from '../../assets/titulos/acb.png'
 import trofeoBCL from '../../assets/titulos/bcl.png'
 import trofeoCopa from '../../assets/titulos/copa.png'
@@ -8,6 +9,8 @@ import trofeoIntercontinental from '../../assets/titulos/intercontinental.png'
 //  · AdornoNavidad: guirnalda de luces bajo el menú + nieve suave
 //  · ArbolNavidad: un arbolito en el centro de la cabecera de cada página, con un
 //    título (trofeo) de estrella en la punta y el texto «Felices Fiestas»
+// El arbolito espera a que la página termine de cargar (mientras hay un spinner
+// no se muestra) y entonces aparece con ella, en cada cambio de sección.
 // Todo es CSS/SVG; las luces dejan de parpadear con «reducir movimiento».
 
 // Opciones para la estrella del arbolito (la lista del admin sale de aquí)
@@ -31,6 +34,20 @@ const COPOS = Array.from({ length: 30 }, (_, i) => ({
 }))
 
 export function ArbolNavidad({ texto, estrella }) {
+  // Oculto mientras la página de la sección esté cargando (spinner a pantalla);
+  // cuando termina, se monta y hace su animación de entrada junto con el contenido.
+  const [cargando, setCargando] = useState(true)
+  useEffect(() => {
+    const main = document.querySelector('main.pub-main')
+    if (!main) { setCargando(false); return }
+    const revisar = () => setCargando(!!main.querySelector('div.spinner'))
+    revisar()
+    const obs = new MutationObserver(revisar)
+    obs.observe(main, { childList: true, subtree: true })
+    return () => obs.disconnect()
+  }, [])
+  if (cargando) return null
+
   const opcion = ESTRELLAS_NAVIDAD.find(e => e.id === estrella) || ESTRELLAS_NAVIDAD[0]
   return (
     <div className="navidad-arbol-bloque" aria-hidden={texto ? undefined : 'true'}>
