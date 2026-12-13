@@ -151,11 +151,16 @@ export default function AdornoNavidad() {
           width: 84px; font-family: var(--font-display, inherit); font-weight: 700; font-size: 16px; line-height: 1.15;
           color: #FDE68A; text-shadow: 0 0 12px rgba(250, 204, 21, .45);
         }
+        /* Móvil: el arbolito pasa a ser una fila propia sobre el contenido (empuja un poco
+           hacia abajo, pero no tapa ningún texto) */
         @media (max-width: 640px) {
-          .navidad-arbol-bloque { top: 8px; }
-          .navidad-texto { display: none; }
-          .navidad-arbol { width: 50px; height: 48px; }
-          .navidad-trofeo { height: 32px; }
+          .navidad-arbol-bloque {
+            position: relative; top: auto; left: auto; transform: none;
+            width: max-content; margin: 0 auto 10px; gap: 10px;
+          }
+          .navidad-texto { width: auto; font-size: 14px; }
+          .navidad-arbol { width: 44px; height: 42px; }
+          .navidad-trofeo { height: 28px; max-width: 48px; }
           .navidad-estrella { width: 22px; height: 22px; }
         }
 

@@ -72,7 +72,7 @@ export default function PublicLayout() {
       </nav>
       {navidad && <AdornoNavidad />}
       <main className="pub-main" style={{ position: "relative" }}>
-        {navidad && <ArbolNavidad key={pathname} texto={textoNavidad} estrella={estrellaNavidad} />}
+        {navidad && !pathname.startsWith("/partido/") && <ArbolNavidad key={pathname} texto={textoNavidad} estrella={estrellaNavidad} />}
         <Outlet />
       </main>
       <footer className="flex flex-wrap items-center justify-center gap-1.5 border-t border-gris-800 px-4 py-5 text-center text-xs text-gris-500 sm:px-8">
