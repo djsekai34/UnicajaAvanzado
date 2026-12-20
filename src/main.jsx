@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
+import { Analytics } from '@vercel/analytics/react'
 import { AuthProvider } from './context/AuthContext'
 import App from './App'
 import './tailwind.css'
@@ -25,6 +26,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             error:   { iconTheme: { primary: '#EF4444', secondary: '#fff' } },
           }}
         />
+        <Analytics />
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>
