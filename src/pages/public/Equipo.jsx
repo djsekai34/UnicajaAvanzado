@@ -9,6 +9,12 @@ import EquipoRecordCard from '../../components/public/EquipoRecordTarjeta'
 import CapturaBoton from '../../components/public/CapturaBoton'
 import TablaSede from '../../components/public/TablaSede'
 import SeccionTitulo from '../../components/public/SeccionTitulo'
+import { EvolucionEquipo } from '../../components/public/GraficasEvolucion'
+import RecordsEquipo from '../../components/public/RecordsEquipo'
+import DisponibilidadEquipo from '../../components/public/DisponibilidadEquipo'
+import RitmoEficiencia from '../../components/public/RitmoEficiencia'
+import DefensaEquipo from '../../components/public/DefensaEquipo'
+import FormaJugadores from '../../components/public/FormaJugadores'
 import trofeoACB from '../../assets/titulos/acb.png'
 import trofeoBCL from '../../assets/titulos/bcl.png'
 import trofeoCopa from '../../assets/titulos/copa.png'
@@ -296,6 +302,22 @@ export default function EquipoPage() {
             ))}
           </div>
 
+          {/* ── LO QUE PERMITIMOS AL RIVAL ── */}
+          {data.statsRival?.length > 0 && (
+            <>
+              <SeccionTitulo titulo="Lo que permitimos al rival" color="#4E9E47">Cómo tira el rival contra nosotros, sus rebotes ofensivos, pérdidas que forzamos y los mejores y peores partidos.</SeccionTitulo>
+              <DefensaEquipo partidos={partidosFiltrados} stats={data.statsFiltradas} statsRival={data.statsRival} />
+            </>
+          )}
+
+          {/* ── EVOLUCIÓN ── */}
+          <SeccionTitulo titulo="Evolución" color="#FBBF24">Puntos a favor y en contra partido a partido, y el margen con su media móvil.</SeccionTitulo>
+          <EvolucionEquipo partidos={partidosFiltrados} />
+
+          {/* ── EN FORMA Y EN BAJA ── */}
+          <SeccionTitulo titulo="En forma y en baja" color="#4E9E47">Quién está rindiendo por encima o por debajo de su media en sus últimos 5 partidos.</SeccionTitulo>
+          <FormaJugadores partidos={partidosFiltrados} stats={data.statsFiltradas} jugadores={jugadores} />
+
           {/* ── LOCAL VS VISITANTE ── */}
           {sedes.length >= 1 && (
             <>
@@ -325,6 +347,22 @@ export default function EquipoPage() {
               </div>
             </>
           )}
+
+          {/* ── RÉCORDS Y CARA A CARA ── */}
+          <SeccionTitulo titulo="Récords y cara a cara" color="#F87171">Balance, rachas, igualados, palizas y cara a cara. Margen = puntos a favor − en contra.</SeccionTitulo>
+          <RecordsEquipo partidos={partidosFiltrados} />
+
+          {/* ── RITMO Y EFICIENCIA REAL ── */}
+          {data.statsRival?.length > 0 && (
+            <>
+              <SeccionTitulo titulo="Ritmo y eficiencia real" color="#60A5FA">Posesiones, ritmo y puntos por 100 posesiones, y los cuatro factores que deciden los partidos, comparados con los del rival.</SeccionTitulo>
+              <RitmoEficiencia partidos={partidosFiltrados} stats={data.statsFiltradas} statsRival={data.statsRival} totalPartidos={partidosFiltrados.length} />
+            </>
+          )}
+
+          {/* ── DISPONIBILIDAD Y BAJAS ── */}
+          <SeccionTitulo titulo="Disponibilidad y bajas" color="#FBBF24">Quién ha faltado y por qué, y cómo le va al equipo con y sin cada jugador.</SeccionTitulo>
+          <DisponibilidadEquipo partidos={partidosFiltrados} stats={data.statsFiltradas} jugadores={jugadores} />
 
           {/* ── TÍTULOS ── */}
           {data.competiciones.length > 0 && (

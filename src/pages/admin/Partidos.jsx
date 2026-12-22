@@ -21,6 +21,7 @@ export default function Partidos() {
   const [loading, setLoading] = useState(true)
   const [confirmDelete, setConfirmDelete] = useState(null) // partido a borrar
   const [deleting, setDeleting] = useState(false)
+  const [conStatsRival, setConStatsRival] = useState(new Set()) // partidos con stats del rival
 
   const load = async (tid) => {
     const { data: temps } = await supabase.from('temporadas').select('*').order('id', { ascending: false })
@@ -37,6 +38,11 @@ export default function Partidos() {
         .eq('temporada_id', useTid)
         .order('fecha', { ascending: true })
       setPartidos(data || [])
+      const ids = (data || []).map(p => p.id)
+      if (ids.length) {
+        const { data: eq } = await supabase.from('stats_rival').select('partido_id').in('partido_id', ids)
+        setConStatsRival(new Set((eq || []).map(e => e.partido_id)))
+      }
     }
     setLoading(false)
   }
@@ -180,7 +186,14 @@ export default function Partidos() {
                       <span className={`badge ${p.es_local === null ? 'badge-neutral' : p.es_local ? 'badge-local' : 'badge-visit'}`}>{p.es_local === null ? 'Sede neutra' : p.es_local ? 'Local' : 'Visitante'}</span>
                     </div>
                   </td>
-                  <td>{resultado(p)}</td>
+                  <td>
+                    {resultado(p)}
+                    {p.puntos_unicaja != null && (
+                      <div style={{ fontSize: 11, marginTop: 2, fontWeight: 700, color: conStatsRival.has(p.id) ? 'var(--gris-500)' : '#F59E0B' }}>
+                        {conStatsRival.has(p.id) ? 'Rival ✓' : '● Rival pendiente'}
+                      </div>
+                    )}
+                  </td>
                   <td className="col-sticky-right">
                     <div style={{ display: 'flex', gap: 6, whiteSpace: 'nowrap' }}>
                       <Link to={`/admin/partidos/${p.id}/stats`} className="btn btn-lima btn-sm">Meter stats</Link>

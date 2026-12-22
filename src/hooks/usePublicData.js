@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
-import { calcAllAdvanced, calcTeamTotals, sumarMinutos, mediaPuntosRival } from '../lib/avanzadas'
+import { calcAllAdvanced, calcTeamTotals, sumarMinutos, mediaPuntosRival, calcLigaReal, setLigaReal, adjuntarRealAlEquipo } from '../lib/avanzadas'
 
 export function usePublicData() {
   const [temporadas, setTemporadas]     = useState([])
@@ -8,6 +8,7 @@ export function usePublicData() {
   const [jugadores, setJugadores]       = useState([])
   const [partidos, setPartidos]         = useState([])
   const [allStats, setAllStats]         = useState([])
+  const [statsRival, setStatsRival]     = useState([])   // box score del rival (tabla stats_rival)
   const [loading, setLoading]           = useState(true)
 
   // Filtros
@@ -56,8 +57,13 @@ export function usePublicData() {
           .select('*')
           .in('partido_id', partidoIds)
         setAllStats(stats || [])
+        // Stats del rival: si la tabla aún no existe o está vacía, todo sigue
+        // funcionando con las estimaciones de siempre.
+        const { data: riv, error: errRiv } = await supabase.from('stats_rival').select('*').in('partido_id', partidoIds)
+        setStatsRival(errRiv ? [] : (riv || []))
       } else {
         setAllStats([])
+        setStatsRival([])
       }
       setLoading(false)
     }
@@ -120,6 +126,15 @@ export function usePublicData() {
     [statsFiltradas]
   )
 
+  // Constantes de liga calibradas con los partidos que tienen box score del
+  // rival (ritmo, % de tiro, rebote defensivo...). Se calculan con TODA la
+  // temporada (no con los filtros) y se aplican antes de calcular las avanzadas.
+  const ligaReal = useMemo(() => {
+    const l = calcLigaReal(allStats, statsRival)
+    setLigaReal(l)
+    return l
+  }, [allStats, statsRival])
+
   // Promedios por jugador en el rango filtrado
   const promediosPorJugador = useMemo(() => {
     const result = {}
@@ -153,6 +168,8 @@ export function usePublicData() {
       Object.keys(teamTotals).forEach(k => {
         teamAvg[k] = teamTotals[k] / jugPartidos.length
       })
+      // DRTG y ritmo reales del equipo en los partidos de este jugador
+      adjuntarRealAlEquipo(teamAvg, allStats, statsRival, jugPartidos)
 
       const avgStats = {
         min: avg('min'), pts: avg('pts'),
@@ -199,7 +216,7 @@ export function usePublicData() {
       }
     })
     return result
-  }, [statsFiltradas, jugadores, partidos, allStats, minTotalEquipoTemporada])
+  }, [statsFiltradas, jugadores, partidos, allStats, statsRival, ligaReal, minTotalEquipoTemporada])
 
   // Toggle selección jugador
   const toggleJugador = (id) => {
@@ -222,7 +239,7 @@ const jugadoresSeleccionados = jugadoresIds.length > 0
   return {
     // Data
     temporadas, competiciones, jugadores, partidosFiltrados,
-    promediosPorJugador, statsFiltradas, loading,
+    promediosPorJugador, statsFiltradas, statsRival, ligaReal, loading,
     // Filtros
     temporadaId, setTemporadaId,
     compId, setCompId,

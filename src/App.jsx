@@ -13,6 +13,8 @@ import EscudosEquipos from "./pages/admin/EscudosEquipos";
 import IconoPagina from "./pages/admin/IconoPagina";
 import StatsPartido from "./pages/admin/StatsPartido";
 import Temporadas from "./pages/admin/Temporadas";
+import NotasAdmin from "./pages/admin/Notas";
+import VisitasAdmin from "./pages/admin/Visitas";
 import EstadisticasPage from "./pages/public/Estadisticas";
 import JugadorPage from "./pages/public/Jugador";
 import ComparadorPage from "./pages/public/Comparador";
@@ -21,6 +23,8 @@ import QuintetosPage from "./pages/public/Quintetos";
 import CalendarioPage from "./pages/public/Calendario";
 import PartidoDetallePage from "./pages/public/PartidoDetalle";
 import SobreMiPage from "./pages/public/SobreMi";
+import NotasPage from "./pages/public/Notas";
+import VotarPage from "./pages/public/Votar";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -55,6 +59,8 @@ export default function App() {
         <Route path="equipo" element={<EquipoPage />} />
         <Route path="quintetos" element={<QuintetosPage />} />
         <Route path="calendario" element={<CalendarioPage />} />
+        <Route path="notas" element={<NotasPage />} />
+        <Route path="votar" element={<VotarPage />} />
         <Route path="partido/:slug" element={<PartidoDetallePage />} />
         <Route path=":slug" element={<JugadorPage />} />
         <Route path="sobre-mi" element={<SobreMiPage />} />
@@ -78,6 +84,8 @@ export default function App() {
         <Route path="calendario-importar" element={<ImportarCalendario />} />
         <Route path="escudos" element={<EscudosEquipos />} />
         <Route path="icono" element={<IconoPagina />} />
+        <Route path="notas" element={<NotasAdmin />} />
+        <Route path="visitas" element={<VisitasAdmin />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

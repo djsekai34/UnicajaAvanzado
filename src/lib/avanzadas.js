@@ -360,7 +360,10 @@ export function calcDRTG(p, team, puntosRival) {
 
   // Base: DRtg del equipo estimado desde puntos del rival
   let teamDRTG = 105 // valor de liga por defecto
-  if (team && team.min > 0 && puntosRival != null) {
+  if (team && team.drtg_real != null) {
+    // DRTG real del equipo (posesiones reales con las stats del rival)
+    teamDRTG = team.drtg_real
+  } else if (team && team.min > 0 && puntosRival != null) {
     const tmPoss = estimateTeamPoss(team)
     if (tmPoss > 0) teamDRTG = (puntosRival / tmPoss) * 100
   }
@@ -368,7 +371,7 @@ export function calcDRTG(p, team, puntosRival) {
   // Stops individuales (Oliver)
   const stopsP1 = stl + blk * (1 - LG.DRB_PCT) + drb * 0.5
   const stopsP2 = (pf * LG.FT_PCT * 0.44)
-  const dPoss   = mp / (team ? (team.min / 5) : LG.GAME_MINUTES) * LG.PACE * 0.2
+  const dPoss   = mp / (team ? (team.min / 5) : LG.GAME_MINUTES) * (team?.pace_real ?? LG.PACE) * 0.2
 
   const stopPct = dPoss > 0 ? (stopsP1 - stopsP2) / dPoss : 0
   const adjFactor = 1 - stopPct * 0.15
@@ -902,4 +905,159 @@ function estimateTeamPoss(team) {
   const tov = team.per || 0
   const orb = team.ro  || 0
   return fga - orb + 0.44 * fta + tov
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  DATOS REALES CON LAS STATS DEL RIVAL  (tabla `stats_rival`)
+// ────────────────────────────────────────────────────────────────────────────
+//  Con el box score de los dos equipos ya no hace falta suponer el ritmo ni
+//  las constantes de liga: se calculan con posesiones reales.
+//    · Posesiones de un equipo = FGA − ORB + 0.44·FTA + TOV
+//    · Posesiones del partido  = media de las de los dos equipos
+//    · Ritmo (pace)            = posesiones por 40 minutos
+//    · ORTG / DRTG             = puntos a favor / en contra por 100 posesiones
+//    · Cuatro factores (Oliver): eFG%, TOV%, ORB% y FT/FGA, para nosotros y
+//      para el rival (lo que "nos hacen").
+//  Nota: el TOV de Unicaja sale de sumar el de sus jugadores, así que no
+//  incluye las pérdidas de equipo que sí suma el box score del rival; la
+//  diferencia es pequeña (0-2 pérdidas por partido).
+// ════════════════════════════════════════════════════════════════════════════
+
+const LG_POR_DEFECTO = { ...LG }
+
+// Minutos "oficiales" del partido (200 / 225 / 250…), igual que en PartidoDetalle:
+// si la suma real queda a menos de 1 minuto de un múltiplo de 25, se redondea.
+function _minutosEquipo(min) {
+  if (!(min > 0)) return LG.GAME_MINUTES * 5
+  const cercano = Math.round(min / 25) * 25
+  return Math.abs(min - cercano) * 60 <= 60 ? cercano : min
+}
+
+const _fgaDe = t => (t.t2_intentos || 0) + (t.t3_intentos || 0)
+const _fgmDe = t => (t.t2_anotados || 0) + (t.t3_anotados || 0)
+
+export function posesionesEquipo(t) {
+  return _fgaDe(t) - (t.ro || 0) + 0.44 * (t.tl_intentos || 0) + (t.per || 0)
+}
+
+// Los cuatro factores de UN equipo (a) frente a su rival (b).
+function _factores(a, b) {
+  const fga = _fgaDe(a), fta = a.tl_intentos || 0, tov = a.per || 0
+  const t3m = a.t3_anotados || 0
+  return {
+    efg: fga > 0 ? round(100 * (_fgmDe(a) + 0.5 * t3m) / fga, 1) : null,
+    tov: (fga + 0.44 * fta + tov) > 0 ? round(100 * tov / (fga + 0.44 * fta + tov), 1) : null,
+    orb: ((a.ro || 0) + (b.rd || 0)) > 0 ? round(100 * (a.ro || 0) / ((a.ro || 0) + (b.rd || 0)), 1) : null,
+    ftr: fga > 0 ? round(100 * (a.tl_anotados || 0) / fga, 1) : null,
+  }
+}
+
+// tm: totales de Unicaja (calcTeamTotals) · rv: fila de stats_rival.
+export function calcRealPartido(tm, rv) {
+  if (!tm || !rv) return null
+  const posU = posesionesEquipo(tm), posR = posesionesEquipo(rv)
+  const poss = (posU + posR) / 2
+  if (!(poss > 0)) return null
+  const minEq = _minutosEquipo(tm.min) / 5
+  const ptsU = tm.pts || 0, ptsR = rv.pts || 0
+  return {
+    poss: round(poss, 1),
+    pace: round((poss / minEq) * LG.GAME_MINUTES, 1),
+    ortg: round((ptsU / poss) * 100, 1),
+    drtg: round((ptsR / poss) * 100, 1),
+    net:  round(((ptsU - ptsR) / poss) * 100, 1),
+    uni: _factores(tm, rv),
+    riv: _factores(rv, tm),
+  }
+}
+
+const _CLAVES_SUMA = ['pts', 't2_anotados', 't2_intentos', 't3_anotados', 't3_intentos', 'tl_anotados', 'tl_intentos', 'ro', 'rd', 'as_', 'per', 'rec', 'tap', 'fp']
+function _sumar(lista) {
+  const acc = Object.fromEntries(_CLAVES_SUMA.map(k => [k, 0]))
+  lista.forEach(t => _CLAVES_SUMA.forEach(k => { acc[k] += t[k] || 0 }))
+  return acc
+}
+
+// Agrega varios partidos (cada par: { tm, rv }) como ratios de TOTALES, no
+// como media de medias (así los partidos largos pesan lo que les toca).
+export function calcRealAgregado(pares) {
+  const validos = (pares || []).filter(p => p?.tm && p?.rv)
+  if (validos.length === 0) return null
+  const tm = _sumar(validos.map(p => p.tm)), rv = _sumar(validos.map(p => p.rv))
+  const poss = validos.reduce((a, p) => a + (posesionesEquipo(p.tm) + posesionesEquipo(p.rv)) / 2, 0)
+  const minEq = validos.reduce((a, p) => a + _minutosEquipo(p.tm.min) / 5, 0)
+  if (!(poss > 0)) return null
+  return {
+    n: validos.length,
+    poss: round(poss / validos.length, 1),
+    pace: round((poss / minEq) * LG.GAME_MINUTES, 1),
+    ortg: round((tm.pts / poss) * 100, 1),
+    drtg: round((rv.pts / poss) * 100, 1),
+    net:  round(((tm.pts - rv.pts) / poss) * 100, 1),
+    uni: _factores(tm, rv),
+    riv: _factores(rv, tm),
+    tm, rv, possTotal: poss, minTotal: minEq,
+  }
+}
+
+// Une las stats de jugadores y las del rival por partido.
+//   allStats: stats de jugadores · statsRival: filas de stats_rival
+//   ids: partidos a considerar (opcional)
+export function paresReales(allStats, statsRival, ids = null) {
+  if (!statsRival?.length) return []
+  const rivPorPartido = Object.fromEntries(statsRival.map(r => [r.partido_id, r]))
+  const porPartido = {}
+  allStats.forEach(s => { (porPartido[s.partido_id] ||= []).push(s) })
+  const lista = ids ? [...ids] : Object.keys(porPartido).map(Number)
+  return lista
+    .filter(id => rivPorPartido[id] && porPartido[id])
+    .map(id => ({ partido_id: id, tm: calcTeamTotals(porPartido[id]), rv: rivPorPartido[id] }))
+}
+
+// Constantes de liga calibradas con los partidos reales (Unicaja + rivales
+// como muestra de liga). Con menos de 3 partidos no se tocan las de por defecto.
+export function calcLigaReal(allStats, statsRival) {
+  const pares = paresReales(allStats, statsRival)
+  if (pares.length < 3) return null
+  const agg = calcRealAgregado(pares)
+  if (!agg) return null
+  const { tm, rv } = agg
+  const fga = _fgaDe(tm) + _fgaDe(rv), fgm = _fgmDe(tm) + _fgmDe(rv)
+  const fta = (tm.tl_intentos + rv.tl_intentos), ftm = (tm.tl_anotados + rv.tl_anotados)
+  const rebDef = tm.rd + rv.rd, rebTot = tm.rd + rv.rd + tm.ro + rv.ro
+  const liga = {
+    n: pares.length,
+    PTS_PER_POSS: (tm.pts + rv.pts) / (2 * agg.possTotal),
+    PACE:         agg.pace,
+    DRB_PCT:      rebTot > 0 ? rebDef / rebTot : LG_POR_DEFECTO.DRB_PCT,
+    FG_PCT:       fga > 0 ? fgm / fga : LG_POR_DEFECTO.FG_PCT,
+    FT_PCT:       fta > 0 ? ftm / fta : LG_POR_DEFECTO.FT_PCT,
+    FT_RATE:      fga > 0 ? fta / fga : LG_POR_DEFECTO.FT_RATE,
+    AST_FG_RATIO: fgm > 0 ? (tm.as_ + rv.as_) / fgm : LG_POR_DEFECTO.AST_FG_RATIO,
+  }
+  // Valores fuera de lo razonable = datos mal copiados: se ignora la calibración.
+  const ok = liga.PACE > 55 && liga.PACE < 100 && liga.PTS_PER_POSS > 0.8 && liga.PTS_PER_POSS < 1.4 &&
+    liga.FG_PCT > 0.35 && liga.FG_PCT < 0.6 && liga.DRB_PCT > 0.55 && liga.DRB_PCT < 0.85
+  return ok ? liga : null
+}
+
+// Aplica (o quita, con null) la calibración a las constantes que usan las avanzadas.
+export function setLigaReal(liga) {
+  Object.assign(LG, LG_POR_DEFECTO)
+  if (liga) Object.assign(LG, {
+    PTS_PER_POSS: liga.PTS_PER_POSS, PACE: liga.PACE, DRB_PCT: liga.DRB_PCT,
+    FG_PCT: liga.FG_PCT, FT_PCT: liga.FT_PCT, FT_RATE: liga.FT_RATE, AST_FG_RATIO: liga.AST_FG_RATIO,
+  })
+}
+
+// Ratios reales del equipo en los partidos de un jugador (para su DRTG/ritmo).
+// Se guardan en teamAvg: drtg_real, ortg_real, pace_real.
+export function adjuntarRealAlEquipo(teamAvg, allStats, statsRival, partidoIds) {
+  const agg = calcRealAgregado(paresReales(allStats, statsRival, partidoIds))
+  if (agg && teamAvg) {
+    teamAvg.drtg_real = agg.drtg
+    teamAvg.ortg_real = agg.ortg
+    teamAvg.pace_real = agg.pace
+  }
+  return teamAvg
 }

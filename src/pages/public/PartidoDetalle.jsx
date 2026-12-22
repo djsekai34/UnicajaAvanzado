@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { competicionInfo, formatJornada, datosDesdeSlugPartido, codigoEquipo } from '../../lib/competiciones'
 import { calcTeamTotals, formatMinutos } from '../../lib/avanzadas'
+import { RitmoPartido } from '../../components/public/RitmoEficiencia'
 import logoUnicaja from '../../assets/Unicaja.png'
 
 function slugify(nombre) {
@@ -75,6 +76,7 @@ export default function PartidoDetallePage() {
   const [partido, setPartido] = useState(null)
   const [stats, setStats] = useState([])
   const [ausencias, setAusencias] = useState([])
+  const [statsRival, setStatsRival] = useState(null)
   const [escudoRival, setEscudoRival] = useState(null)
   const [pabellonLocal, setPabellonLocal] = useState(null)
   const [escudoUnicaja, setEscudoUnicaja] = useState(null)
@@ -113,6 +115,9 @@ export default function PartidoDetallePage() {
           .select('*, jugadores(nombre, dorsal, foto_url, posicion)')
           .eq('partido_id', p.id)
         setStats((s || []).filter(row => row.jugadores))
+
+        const { data: sr } = await supabase.from('stats_rival').select('*').eq('partido_id', p.id).maybeSingle()
+        setStatsRival(sr || null)
 
         const { data: a } = await supabase
           .from('ausencias')
@@ -298,6 +303,13 @@ export default function PartidoDetallePage() {
               </div>
             ))}
           </div>
+
+          {statsRival && (
+            <div style={{ marginTop: 20 }}>
+              <h3 style={{ margin: '0 0 10px' }}>Ritmo y eficiencia del partido</h3>
+              <RitmoPartido stats={stats} statsRival={statsRival} />
+            </div>
+          )}
 
           <div className="card" style={{ marginTop: 20 }}>
             <h3 style={{ marginTop: 0 }}>Podio del partido</h3>
@@ -553,3 +565,4 @@ export default function PartidoDetallePage() {
     </div>
   )
 }
+  

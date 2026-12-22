@@ -42,6 +42,16 @@ const IconImagen = () => (
     <path strokeLinecap="round" strokeLinejoin="round" d="M21 15l-5-5L5 21" />
   </svg>
 )
+const IconVisitas = () => (
+  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M3 3v18h18M7 15l4-4 3 3 5-6" />
+  </svg>
+)
+const IconNota = () => (
+  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.5a.56.56 0 011.04 0l2.13 5.11a.56.56 0 00.47.35l5.52.44c.5.04.7.66.32.99l-4.2 3.6a.56.56 0 00-.18.56l1.28 5.39a.56.56 0 01-.84.61l-4.73-2.89a.56.56 0 00-.59 0l-4.73 2.89a.56.56 0 01-.84-.61l1.28-5.39a.56.56 0 00-.18-.56l-4.2-3.6a.56.56 0 01.32-.99l5.52-.44a.56.56 0 00.47-.35l2.13-5.11z" />
+  </svg>
+)
 const IconLogout = () => (
   <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} width={16} height={16}>
     <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -125,6 +135,12 @@ export default function AdminLayout() {
           </NavLink>
           <NavLink to="/admin/icono" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             <IconImagen /> Icono de la pagina web
+          </NavLink>
+          <NavLink to="/admin/notas" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            <IconNota /> Notas
+          </NavLink>
+          <NavLink to="/admin/visitas" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            <IconVisitas /> Visitas
           </NavLink>
         </nav>
 

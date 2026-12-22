@@ -180,8 +180,6 @@ export default function IconoPagina() {
         </p>
         <p style={{ fontSize: 11.5, color: 'var(--gris-500)', margin: '14px 0 0', lineHeight: 1.5 }}>
           Estado: <strong style={{ color: navidad ? '#4ADE80' : 'var(--gris-300)' }}>{navidad ? 'activados' : 'desactivados'}</strong>.
-          Solo la primera vez, ejecuta esto en el SQL Editor de Supabase:{' '}
-          <code>alter table configuracion add column if not exists navidad boolean not null default false, add column if not exists navidad_titulo text default '¡Felices Fiestas!', add column if not exists navidad_estrella text default 'estrella';</code>
         </p>
       </div>
 

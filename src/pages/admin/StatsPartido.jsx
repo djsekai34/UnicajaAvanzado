@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
+import StatsRival from './StatsRival'
 
 const LEYENDA = [
   { abr: 'MIN',  desc: 'Minutos jugados' },
@@ -59,6 +60,12 @@ const CAMPOS = [
 // guardan como 0 — así null siempre significa "esta competición no lo
 // registra" y las medias de la ficha del jugador no se desvirtúan.
 const CAMPOS_SIN_BCL = ['tr', 'mat', 'fr']
+
+// Orden de los campos en partidos de BCL: el mismo que su box score, para
+// ir copiando de izquierda a derecha con el tabulador. Los puntos se calculan
+// solos, así que se quedan junto a los minutos y se saltan al tabular.
+const ORDEN_BCL = ['min', 'pts', 't2_anotados', 't2_intentos', 't3_anotados', 't3_intentos', 'tl_anotados', 'tl_intentos',
+  'ro', 'rd', 'as_', 'fp', 'per', 'rec', 'tap', 'plus_minus', 'val']
 
 const emptyStats = () => Object.fromEntries(CAMPOS.map(c => [c.key, '']))
 
@@ -372,6 +379,9 @@ export default function StatsPartido() {
         </div>
       </div>
 
+      {/* Stats del rival (fila de totales de su box score) */}
+      <StatsRival partido={partido} esBCL={esBCL} />
+
       {/* Jugadores sin stats */}
       {sinMeter.length > 0 && (
         <div style={{ marginBottom: 24 }}>
@@ -607,7 +617,7 @@ export default function StatsPartido() {
                   </div>
                 )}
                 <div className="stats-input-grid">
-                  {CAMPOS.filter(c => !(esBCL && CAMPOS_SIN_BCL.includes(c.key))).map(c => (
+                  {(esBCL ? ORDEN_BCL.map(k => CAMPOS.find(c => c.key === k)) : CAMPOS).map(c => (
                     <div key={c.key} className="form-group">
                       <label>
                         {c.label}
@@ -626,6 +636,7 @@ export default function StatsPartido() {
                           type="number"
                           value={formStats.pts}
                           readOnly
+                          tabIndex={esBCL ? -1 : undefined}
                           title="Se calcula solo: T2×2 + T3×3 + TL"
                           style={{ background: 'var(--gris-900)', color: 'var(--verde)', fontWeight: 700, cursor: 'not-allowed' }}
                         />

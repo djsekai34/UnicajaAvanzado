@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase";
 import logoPorDefecto from "../../assets/Unicaja.png";
 import { useLogoConfig } from "../../hooks/useLogoConfig";
 import { useNavidad } from "../../hooks/useNavidad";
+import { useNotasConfig } from "../../hooks/useNotasConfig";
 import AdornoNavidad, { ArbolNavidad } from "./AdornoNavidad";
 import LogoMarca from "./LogoMarca";
 
@@ -12,6 +13,7 @@ export default function PublicLayout() {
   const { logoUrl } = useLogoConfig();
   const { navidad, texto: textoNavidad, estrella: estrellaNavidad } = useNavidad();
   const { pathname } = useLocation();
+  const { hayNotas } = useNotasConfig();
 
   useEffect(() => {
     async function load() {
@@ -31,6 +33,7 @@ export default function PublicLayout() {
     { to: "/equipo", label: "Equipo" },
     { to: "/quintetos", label: "Quintetos" },
     { to: "/calendario", label: "Calendario" },
+    ...(hayNotas ? [{ to: "/notas", label: "Notas" }] : []),
   ];
 
   return (

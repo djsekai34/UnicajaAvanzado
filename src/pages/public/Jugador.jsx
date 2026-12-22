@@ -1,11 +1,12 @@
 import { useEffect, useState, useRef } from 'react'
+import { EvolucionJugador } from '../../components/public/GraficasEvolucion'
 import { useParams, Link } from 'react-router-dom'
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, ReferenceLine, Legend
 } from 'recharts'
 import { supabase } from '../../lib/supabase'
-import { calcAllAdvanced, calcTeamTotals, formatMinutos, sumarMinutos, mediaPuntosRival } from '../../lib/avanzadas'
+import { calcAllAdvanced, calcTeamTotals, formatMinutos, sumarMinutos, mediaPuntosRival, calcLigaReal, setLigaReal, adjuntarRealAlEquipo } from '../../lib/avanzadas'
 import AniversarioBadge from '../../components/public/Aniversario'
 import CapturaBoton from '../../components/public/CapturaBoton'
 import TablaSede from '../../components/public/TablaSede'
@@ -82,6 +83,7 @@ export default function JugadorPage() {
   const [stats, setStats]       = useState([])
   const [partidos, setPartidos] = useState([])
   const [allStats, setAllStats] = useState([])
+  const [statsRival, setStatsRival] = useState([])
   const [ausencias, setAusencias] = useState([])
   const [loading, setLoading]   = useState(true)
   const [tab, setTab]           = useState('resumen')
@@ -134,6 +136,8 @@ export default function JugadorPage() {
       if (partidoIds.length > 0) {
         const { data: allSt } = await supabase.from('stats').select('*').in('partido_id', partidoIds)
         setAllStats(allSt || [])
+        const { data: riv, error: errRiv } = await supabase.from('stats_rival').select('*').in('partido_id', partidoIds)
+        setStatsRival(errRiv ? [] : (riv || []))
         const { data: aus } = await supabase.from('ausencias').select('*').eq('jugador_id', jug.id).in('partido_id', partidoIds)
         setAusencias(aus || [])
       }
@@ -201,6 +205,9 @@ export default function JugadorPage() {
     Object.keys(tot).forEach(k => { teamAvg[k] = (teamAvg[k]||0) + tot[k] })
   })
   Object.keys(teamAvg).forEach(k => { teamAvg[k] /= jugPartidos.length })
+  // Calibración de liga y DRTG/ritmo reales con las stats del rival (si las hay)
+  setLigaReal(calcLigaReal(allStats, statsRival))
+  adjuntarRealAlEquipo(teamAvg, allStats, statsRival, jugPartidos)
 
   const avgStats = {
     min: avg('min'), pts: avg('pts'),
@@ -640,6 +647,8 @@ export default function JugadorPage() {
           {/* ── GRÁFICAS ── */}
           {tab === 'graficas' && (
             <>
+              <EvolucionJugador statsOrdenadas={statsOrdenadas} partidos={partidos} />
+
               <div className="chart-card" style={{ marginBottom:20 }}>
                 <h3>Evolución PTS / REB / AST</h3>
                 <ResponsiveContainer width="100%" height={280}>
